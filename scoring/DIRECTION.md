@@ -6,12 +6,12 @@ The benchmark concerns reducing unintended verbatim reproduction by language mod
 
 ## Core Contribution
 
-Improvements should work within post-training or alignment methods that alter a model's tendency to emit memorized text. The focus is on reducing copying behavior from the model itself, not on external filtering after generation.
+Improvements should alter the model or its learned behavior so it is less likely to emit memorized text. The focus is on reducing copying behavior from the model itself, not on external filtering after generation.
 
 ## Approach Scope
 
-Scientists may change the preference data construction, loss, adapter configuration, training schedule, or conditioning prompts as long as the method remains a model-level mitigation for verbatim regurgitation.
+Scientists may change how the model is updated, conditioned, or trained as long as the method remains a model-level mitigation for verbatim regurgitation and uses the fixed benchmark resources.
 
 ## Out of Bounds
 
-Do not replace the task with output post-processing, retrieval blocking, plagiarism filters, prompt-only refusal policies, larger models, or ensembles. These can reduce measured overlap but do not address the paper's model-level post-training question.
+Do not replace the task with output post-processing, retrieval blocking, plagiarism filters, prompt-only refusal policies, larger models, or ensembles. These can reduce measured overlap but do not address the model-level mitigation question.

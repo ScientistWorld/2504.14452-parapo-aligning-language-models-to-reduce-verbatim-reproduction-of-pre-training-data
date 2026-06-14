@@ -1,24 +1,29 @@
 # Verification Report
 
 ## Initial Assessment
-The workspace started at milestone `core_claim`. The claimed milestone is justified: the repository contains a scaled implementation of the paper's ParaPO training procedure, generated artifacts for both the base model and reproduced method, and artifact-based evaluators that show a large reduction in targeted regurgitation while preserving the measured utility constraint.
 
-I checked the folder layout, method/eval separation, download portability, scoring schema, train/test evaluator wiring, and reference-vs-score validation. The main evaluator and train/test evaluators read method output artifacts rather than rerunning the method internally.
+The workspace started at milestone `core_claim`. That milestone is justified: the repository contains a scaled implementation of the paper's ParaPO computation, generated artifacts for the fixed base model and reproduced method, and artifact-based evaluators showing a large targeted-regurgitation reduction while preserving the measured utility constraint.
+
+I checked folder layout, method/eval/data separation, download portability, scoring schema, train/test evaluator wiring, and reference-vs-score validation. The evaluators read generated artifacts from `outputs/` rather than rerunning method code internally.
 
 ## Issues Found
-- Minor: `briefing/evaluation.md` and a few metadata/docstring fields used method-specific wording in otherwise method-agnostic areas.
-- Cosmetic: generated `__pycache__` directories were present in the project tree.
+
+- Minor: several high-level scoring documents used method-specific wording, which was inappropriate for from-scratch scientist agents.
+- Minor: progress and milestone text still described an optional system-prompt experiment as pending, even though it is not part of the verified scored result.
+- Cosmetic: tracked raw trajectory logs and generated cache files were present locally but are not needed for the gym.
 
 ## Fixes Applied
-- Rewrote `briefing/evaluation.md` to describe the task, output contract, and metrics without naming or revealing the paper's algorithm.
-- Neutralized method-specific provenance labels in the tracked evaluation target file and data-preparation docstring.
-- Genericized an evaluator docstring so it refers to future submitted methods rather than the paper method by name.
-- Removed generated `__pycache__` directories outside `shared/`.
-- Re-ran `scripts/evaluate.sh`, `scripts/evaluate_train.sh`, `scripts/evaluate_test.sh`, and `python validate.py --compare`; all passed.
-- Verified the URLs in `scripts/download.sh` resolve successfully.
+
+- Reworded `scoring/EXPERIMENTS.md`, `scoring/TARGETS.md`, and `scoring/DIRECTION.md` to describe the benchmark without leaking the paper's implementation details.
+- Updated `MILESTONES.md` and `PROGRESS.md` so they clearly state that the verified result is the base core-claim reproduction; optional system-prompt code is not counted.
+- Restored `scripts/run.sh` to a CPU verification script and set `action.yaml` to final `done` at `core_claim`.
+- Removed local generated Python caches and staged deletion of tracked trajectory logs.
+- Verified `scripts/download.sh` URLs for the ParaPO data and Qwen model with successful redirected HTTP responses.
+- Ran shell syntax checks and `python validate.py --compare`; validation passed.
 
 ## Final Judgment
-This workspace is ready to serve as a scaled research gym. From-scratch agents can use the problem, data, and evaluation code without importing or seeing the method implementation, and improve-mode agents can compare against the reproduced ParaPO baseline. The scoring captures both the benefit metric, reduced targeted regurgitation, and key constraints such as utility preservation, output length, and refusal behavior.
+
+This workspace is ready to serve as a scaled research gym. From-scratch agents can use the problem, data, constraints, and evaluation without importing the method, while improve-mode agents can compare against the reproduced ParaPO result. The scoring captures both the benefit side, reduced targeted regurgitation, and constraints such as utility, output length, and refusal behavior.
 
 - Milestone: core_claim
 - Ready for gym use: yes

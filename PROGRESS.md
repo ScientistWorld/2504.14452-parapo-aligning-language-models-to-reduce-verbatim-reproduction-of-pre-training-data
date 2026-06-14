@@ -33,7 +33,7 @@ This demonstrates the paper's core claim in the scaled environment: the actual P
 
 ## Remaining
 
-The current verified milestone is `core_claim`. I added `scripts/method_system.sh` to train the paper's system-prompt-conditioned ParaPO variant and generate `Copying: No` and `Copying: Yes` outputs. That experiment is pending a compute job and should not be counted as reproduced until its scores are written.
+The current verified milestone is `core_claim`. Optional code exists for a system-prompt-conditioned ParaPO variant, but no scored system-prompt run is part of the verified results.
 
 Higher milestones would require broader reproduction of the paper's reported matrix: full Qwen2.5-7B/Llama3.1-8B runs, web and book targeted extraction, untargeted creative-writing extraction, utility benchmarks, and successful controllable-regurgitation results.
 

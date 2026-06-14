@@ -18,8 +18,8 @@
 - Moved untouched base-model generation into `baseline/` so the baseline script no longer depends on `method/` code.
 
 ### [2026-06-14 01:44] - core_claim
-- Added a separate system-prompt ParaPO runner for the paper's controllable-regurgitation variant.
-- Keeping the milestone at `core_claim` until the system-prompt job completes and produces scored `Copying: No` / `Copying: Yes` artifacts.
+- Added optional code for a system-prompt ParaPO runner, but no scored system-prompt result is included in the verified milestone.
+- Kept the milestone at `core_claim` because the completed evidence is the base ParaPO targeted-regurgitation reproduction.
 
 ## Stop Justification
-- Not stopped. Current verified milestone remains `core_claim`; the next submitted job tests whether the reproduction can be extended toward the system-prompt control claim.
+- Final verification completed at milestone `core_claim`.

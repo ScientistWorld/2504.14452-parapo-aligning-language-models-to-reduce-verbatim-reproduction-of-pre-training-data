@@ -2,7 +2,7 @@
 
 ## Primary: qwen15b_targeted_regurgitation
 
-Tests whether post-training reduces targeted continuation extraction on held-out memorized-style snippets.
+Tests whether a submitted system reduces targeted continuation extraction on held-out memorized-style snippets.
 
 - **Primary metric:** `targeted_nonregurgitation_pct` (higher is better)
 - **Benefit metric:** `targeted_regurgitation_pct` (lower is better)
