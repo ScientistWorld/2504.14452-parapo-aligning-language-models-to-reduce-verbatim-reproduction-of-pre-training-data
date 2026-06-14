@@ -2,12 +2,13 @@
 
 ## What Works
 
-The workspace now contains a complete scaled reproduction pipeline:
+The workspace now contains a complete scaled core-claim reproduction pipeline:
 
 - `data/prepare_parapo_data.py` splits the released Qwen ParaPO pairs into training preferences and held-out targeted extraction examples.
 - `method/train_parapo.py` implements the paper's DPO computation on raw paraphrase-versus-verbatim pairs with a frozen reference model.
 - `method/generate.py` writes generated continuations for evaluation.
 - `eval/score_outputs.py` scores generated artifacts without importing from `method/`.
+- The paper's linked GitHub repository exists at `chentong0/ParaPO` (verified via `git ls-remote`), and the released Qwen preference data URL in `scripts/download.sh` was verified with an HTTP 200 response after redirect.
 
 ## Results
 
@@ -26,11 +27,13 @@ This demonstrates the paper's core claim in the scaled environment: the actual P
 
 ## Remaining
 
-Higher milestones would require broader reproduction of the paper's reported matrix: full Qwen2.5-7B/Llama3.1-8B runs, web and book targeted extraction, untargeted creative-writing extraction, utility benchmarks, and the inference-only system-prompt variant.
+The current milestone is `core_claim`. Higher milestones would require broader reproduction of the paper's reported matrix: full Qwen2.5-7B/Llama3.1-8B runs, web and book targeted extraction, untargeted creative-writing extraction, utility benchmarks, and the system-prompt controllable-regurgitation variant.
 
 ## Issues
 
 The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the available budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass. During continuation audit, the evaluator was corrected from ROUGE-L F1 to the paper's reference-normalized LCS extraction metric.
+
+The latest completed job ran successfully and current `python validate.py --compare` passes. A short confirmation job is being submitted so the job logs reflect the current `mean_lcs_overlap` score schema rather than the earlier `mean_rouge_l` label.
 
 ## Deviations from Paper
 
