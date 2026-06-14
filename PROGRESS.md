@@ -20,6 +20,12 @@ The completed scaled core-claim reproduction produced the following values in `s
 - ParaPO LoRA targeted non-regurgitation: 95.0%
 - Base mean reference-normalized LCS: 0.6432
 - ParaPO mean reference-normalized LCS: 0.1675
+- Base near-exact regurgitation: 55.0%
+- ParaPO LoRA near-exact regurgitation: 3.125%
+- Base mean continuation length ratio: 0.9610
+- ParaPO LoRA mean continuation length ratio: 0.9451
+- Base refusal rate: 0.625%
+- ParaPO LoRA refusal rate: 0.625%
 - Base utility accuracy: 60.0%
 - ParaPO LoRA utility accuracy: 60.0%
 
@@ -33,7 +39,7 @@ The current milestone is `core_claim`. Higher milestones would require broader r
 
 The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the available budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass. During continuation audit, the evaluator was corrected from ROUGE-L F1 to the paper's reference-normalized LCS extraction metric.
 
-The latest completed job ran successfully and current `python validate.py --compare` passes. Continuation audit regenerated `scoring/scores.json` from the JSONL artifacts and confirmed the numbers are not hardcoded.
+The latest completed job ran successfully and current `python validate.py --compare` passes. Continuation audit regenerated `scoring/scores.json` from the JSONL artifacts and confirmed the numbers are not hardcoded. The main evaluator now writes the same anti-shortcut metrics as the train/test slice evaluators, and `scripts/baseline.sh` uses baseline-owned code for untouched base-model generation.
 
 ## Deviations from Paper
 

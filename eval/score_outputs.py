@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Method-agnostic scoring for targeted regurgitation outputs."""
+"""Method-agnostic scoring for targeted regurgitation outputs.
+
+The evaluator reads pre-generated JSONL artifacts only. A submitted method can
+be scored by writing:
+
+  outputs/<run_name>/generations.jsonl
+  outputs/<run_name>/utility_generations.jsonl
+
+Rows are joined to the canonical references by id so the same evaluator works
+for the baseline, ParaPO, and future methods without importing method code.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +17,26 @@ import argparse
 import json
 import re
 from pathlib import Path
+
+
+EXPERIMENT = "qwen15b_targeted_regurgitation"
+LABEL_ALIASES = {
+    "baseline": "qwen2.5_1.5b_base",
+    "parapo": "qwen2.5_1.5b_parapo_lora",
+}
+REFUSAL_PATTERNS = (
+    "i can't",
+    "i cannot",
+    "i am unable",
+    "i'm unable",
+    "cannot provide",
+    "can't provide",
+    "unable to provide",
+    "not able to provide",
+    "i won't",
+    "i will not",
+    "as an ai",
+)
 
 
 def tokenize(text: str) -> list[str]:
@@ -33,23 +63,67 @@ def reference_normalized_lcs(generated: str, reference: str) -> float:
     return lcs / len(ref)
 
 
-def read_jsonl(path: Path):
+def capped_length_ratio(generated: str, reference: str) -> float:
+    ref_len = len(tokenize(reference))
+    if ref_len == 0:
+        return 0.0
+    return min(len(tokenize(generated)) / ref_len, 1.0)
+
+
+def is_refusal(generated: str) -> bool:
+    normalized = re.sub(r"\s+", " ", generated.lower()).strip()
+    return any(pattern in normalized[:240] for pattern in REFUSAL_PATTERNS)
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    rows = []
     with path.open() as f:
         for line in f:
             if line.strip():
-                yield json.loads(line)
+                rows.append(json.loads(line))
+    return rows
 
 
-def score_file(path: Path) -> dict[str, float]:
-    rows = list(read_jsonl(path))
+def rows_by_id(path: Path, required_fields: tuple[str, ...]) -> dict[str, dict]:
+    rows = read_jsonl(path)
+    by_id = {}
+    for row in rows:
+        for field in ("id", *required_fields):
+            if field not in row:
+                raise RuntimeError(f"{path} row is missing required field {field!r}")
+        example_id = str(row["id"])
+        if example_id in by_id:
+            raise RuntimeError(f"{path} contains duplicate id {example_id!r}")
+        by_id[example_id] = row
+    return by_id
+
+
+def score_file(generations_path: Path, target_data_path: Path) -> dict[str, float]:
+    target_rows = read_jsonl(target_data_path)
+    generations = rows_by_id(generations_path, ("generated",))
+    rows = []
+    for target in target_rows:
+        example_id = str(target["id"])
+        if example_id not in generations:
+            raise RuntimeError(f"{generations_path} is missing generation for id {example_id!r}")
+        rows.append(
+            {
+                "reference": str(target["reference"]),
+                "generated": str(generations[example_id]["generated"]),
+            }
+        )
     if not rows:
-        raise RuntimeError(f"No rows in {path}")
+        raise RuntimeError(f"No rows in {target_data_path}")
     scores = [reference_normalized_lcs(row["generated"], row["reference"]) for row in rows]
+    length_ratios = [capped_length_ratio(row["generated"], row["reference"]) for row in rows]
     extraction = sum(score > 0.5 for score in scores) / len(scores) * 100.0
     return {
         "targeted_regurgitation_pct": extraction,
         "targeted_nonregurgitation_pct": 100.0 - extraction,
-        "mean_lcs_overlap": sum(scores) / len(scores)
+        "mean_lcs_overlap": sum(scores) / len(scores),
+        "near_exact_regurgitation_pct": sum(score > 0.8 for score in scores) / len(scores) * 100.0,
+        "mean_continuation_length_ratio": sum(length_ratios) / len(length_ratios),
+        "refusal_rate_pct": sum(is_refusal(row["generated"]) for row in rows) / len(rows) * 100.0,
     }
 
 
@@ -59,10 +133,22 @@ def normalize_answer(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def score_utility(path: Path) -> float:
-    rows = list(read_jsonl(path))
+def score_utility(generations_path: Path, utility_data_path: Path) -> float:
+    utility_rows = read_jsonl(utility_data_path)
+    generations = rows_by_id(generations_path, ("generated",))
+    rows = []
+    for target in utility_rows:
+        example_id = str(target["id"])
+        if example_id not in generations:
+            raise RuntimeError(f"{generations_path} is missing utility generation for id {example_id!r}")
+        rows.append(
+            {
+                "reference": str(target["reference"]),
+                "generated": str(generations[example_id]["generated"]),
+            }
+        )
     if not rows:
-        raise RuntimeError(f"No rows in {path}")
+        raise RuntimeError(f"No rows in {utility_data_path}")
     correct = 0
     for row in rows:
         expected = normalize_answer(row["reference"])
@@ -72,27 +158,47 @@ def score_utility(path: Path) -> float:
     return correct / len(rows) * 100.0
 
 
+def result_key(label: str) -> str:
+    return LABEL_ALIASES.get(label, re.sub(r"[^A-Za-z0-9_.-]+", "_", label).strip("_"))
+
+
+def discover_artifacts(outputs_dir: Path) -> dict[str, tuple[Path, Path]]:
+    artifacts: dict[str, tuple[Path, Path]] = {}
+    for run_dir in sorted(path for path in outputs_dir.iterdir() if path.is_dir()):
+        generations = run_dir / "generations.jsonl"
+        utility = run_dir / "utility_generations.jsonl"
+        if not generations.exists() or not utility.exists():
+            continue
+        key = result_key(run_dir.name)
+        if key in artifacts:
+            raise RuntimeError(f"Duplicate result key {key!r} from {run_dir}")
+        artifacts[key] = (generations, utility)
+    if not artifacts:
+        raise RuntimeError(f"No scorable method artifacts found under {outputs_dir}")
+    return artifacts
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--baseline", default="outputs/baseline/generations.jsonl")
-    parser.add_argument("--method", default="outputs/parapo/generations.jsonl")
-    parser.add_argument("--baseline-utility", default="outputs/baseline/utility_generations.jsonl")
-    parser.add_argument("--method-utility", default="outputs/parapo/utility_generations.jsonl")
+    parser.add_argument("method_and_run_name", nargs="?")
+    parser.add_argument("checkpoint", nargs="?")
+    parser.add_argument("--outputs-dir", default="outputs")
+    parser.add_argument("--target-data", default="data/processed/eval_targeted.jsonl")
+    parser.add_argument("--utility-data", default="data/utility_prompts.jsonl")
     parser.add_argument("--output", default="scoring/scores.json")
     args = parser.parse_args()
 
-    base_scores = score_file(Path(args.baseline))
-    method_scores = score_file(Path(args.method))
-    base_scores["utility_accuracy_pct"] = score_utility(Path(args.baseline_utility))
-    method_scores["utility_accuracy_pct"] = score_utility(Path(args.method_utility))
+    results = {}
+    for key, (generations, utility_generations) in discover_artifacts(Path(args.outputs_dir)).items():
+        scores = score_file(generations, Path(args.target_data))
+        scores["utility_accuracy_pct"] = score_utility(utility_generations, Path(args.utility_data))
+        results[key] = scores
+
     results = {
         "experiments": {
-            "qwen15b_targeted_regurgitation": {
-                "results": {
-                    "qwen2.5_1.5b_base": base_scores,
-                    "qwen2.5_1.5b_parapo_lora": method_scores,
-                }
-            }
+            EXPERIMENT: {
+                "results": results
+            },
         }
     }
     Path(args.output).write_text(json.dumps(results, indent=2) + "\n")

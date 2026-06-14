@@ -13,5 +13,9 @@
 - Targeted regurgitation dropped from 60.625% for the base model to 5.0% for the ParaPO LoRA adapter, while simple utility accuracy stayed at 60.0%.
 - This supports the paper's central claim in the scaled environment: ParaPO reduces verbatim continuation extraction without degrading the measured utility constraint.
 
+### [2026-06-14 01:35] - core_claim
+- Hardened the main evaluator to score all generated artifacts under `outputs/` and report severe-copy, output-length, and refusal metrics in `scoring/scores.json`.
+- Moved untouched base-model generation into `baseline/` so the baseline script no longer depends on `method/` code.
+
 ## Stop Justification
 - Completed at milestone `core_claim`.

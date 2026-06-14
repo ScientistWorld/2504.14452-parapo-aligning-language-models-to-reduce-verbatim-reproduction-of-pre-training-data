@@ -1,6 +1,6 @@
 # The system reads this file after the turn ends.
-action: done
+action: submit
 gpus: 0
-test: false
+test: true
 milestone: core_claim
-notes: "Audited fresh-clone packaging; hardened download.sh fetch guards and data/downloads ignore rules."
+notes: "CPU verification of hardened artifact-based evaluator, baseline-owned generation code, and train/test scoring consistency."

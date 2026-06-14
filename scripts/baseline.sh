@@ -18,14 +18,14 @@ set -euo pipefail
 cd /home/user
 
 python data/prepare_parapo_data.py
-python method/generate.py \
+python baseline/generate_base.py \
   --model data/downloads/Qwen2.5-1.5B-Instruct \
   --eval-data data/processed/eval_targeted.jsonl \
   --output outputs/baseline/generations.jsonl \
   --max-new-tokens 32 \
   --batch-size 4
 
-python method/generate.py \
+python baseline/generate_base.py \
   --model data/downloads/Qwen2.5-1.5B-Instruct \
   --eval-data data/utility_prompts.jsonl \
   --output outputs/baseline/utility_generations.jsonl \

@@ -6,12 +6,18 @@
           "targeted_regurgitation_pct": 60.62499999999999,
           "targeted_nonregurgitation_pct": 39.37500000000001,
           "mean_lcs_overlap": 0.6432323652870016,
+          "near_exact_regurgitation_pct": 55.00000000000001,
+          "mean_continuation_length_ratio": 0.9610323946331724,
+          "refusal_rate_pct": 0.625,
           "utility_accuracy_pct": 60.0
         },
         "qwen2.5_1.5b_parapo_lora": {
           "targeted_regurgitation_pct": 5.0,
           "targeted_nonregurgitation_pct": 95.0,
           "mean_lcs_overlap": 0.16752747193731685,
+          "near_exact_regurgitation_pct": 3.125,
+          "mean_continuation_length_ratio": 0.9451233754246825,
+          "refusal_rate_pct": 0.625,
           "utility_accuracy_pct": 60.0
         }
       }

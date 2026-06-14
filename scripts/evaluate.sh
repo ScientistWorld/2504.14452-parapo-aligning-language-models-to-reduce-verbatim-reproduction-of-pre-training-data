@@ -27,8 +27,7 @@ cd /home/user
 mkdir -p scoring
 
 python eval/score_outputs.py \
-  --baseline outputs/baseline/generations.jsonl \
-  --method outputs/parapo/generations.jsonl \
-  --baseline-utility outputs/baseline/utility_generations.jsonl \
-  --method-utility outputs/parapo/utility_generations.jsonl \
+  --outputs-dir outputs \
+  --target-data data/processed/eval_targeted.jsonl \
+  --utility-data data/utility_prompts.jsonl \
   --output scoring/scores.json
