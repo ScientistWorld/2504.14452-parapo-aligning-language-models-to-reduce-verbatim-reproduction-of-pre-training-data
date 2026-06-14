@@ -18,13 +18,16 @@ cd "$(dirname "$0")/.."
 
 mkdir -p data/downloads
 
-if [ ! -e data/downloads/dpo_data_pile_cc_qwen.jsonl ]; then
+if [ ! -s data/downloads/dpo_data_pile_cc_qwen.jsonl ]; then
   curl -L --fail \
-    -o data/downloads/dpo_data_pile_cc_qwen.jsonl \
+    -o data/downloads/dpo_data_pile_cc_qwen.jsonl.tmp \
     https://huggingface.co/datasets/chentong00/ParaPO/resolve/main/dpo_data_pile_cc_qwen.jsonl
+  mv data/downloads/dpo_data_pile_cc_qwen.jsonl.tmp data/downloads/dpo_data_pile_cc_qwen.jsonl
 fi
 
-if [ ! -e data/downloads/Qwen2.5-1.5B-Instruct ]; then
+if [ ! -f data/downloads/Qwen2.5-1.5B-Instruct/.download_complete ]; then
+  rm -rf data/downloads/Qwen2.5-1.5B-Instruct
   huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
     --local-dir data/downloads/Qwen2.5-1.5B-Instruct
+  touch data/downloads/Qwen2.5-1.5B-Instruct/.download_complete
 fi

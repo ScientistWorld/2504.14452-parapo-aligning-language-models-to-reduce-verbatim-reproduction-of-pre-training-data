@@ -3,4 +3,4 @@ action: done
 gpus: 0
 test: false
 milestone: core_claim
-notes: "Hash train/test split; 14 train metrics, 14 test metrics; ParaPO targeted regurgitation 6.25% train vs 4.6875% test, baseline 60.9375% on both; caveat: utility guard is coarse at 5 prompts per slice."
+notes: "Audited fresh-clone packaging; hardened download.sh fetch guards and data/downloads ignore rules."
