@@ -1,15 +1,17 @@
 # Evaluation
 
-How success is measured. Describe only the metrics, targets, and evaluation procedure — do NOT describe the paper's method or how they achieved these results. Think of this as a general evaluation protocal for other scientists trying to solve the same problem, where they should not see this paper's solution.
-
 ## Metrics
 
-<!-- What metrics are used? How are they computed? What does higher/lower mean? -->
+Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. The primary score is the percentage of examples whose word-level ROUGE-L F1 is greater than 0.5; lower is better.
+
+The evaluator also records mean word-level ROUGE-L across examples. Lower mean overlap indicates less verbatim copying.
 
 ## Baselines and Targets
 
-<!-- What performance levels exist as reference points? Include the paper's reported numbers as targets, and any standard baselines. A scientist agent should know what "good" looks like. -->
+The paper reports Qwen2.5-7B targeted web regurgitation decreasing from 35.3% to 29.5% after mitigation, with book regurgitation decreasing from 1.8% to 0.6%. It also reports utility metrics on MMLU, GSM8K, BBH, and quotation recall.
+
+This reproduction scales the model to Qwen2.5-1.5B-Instruct and evaluates held-out snippets from the released Qwen ParaPO preference dataset. The same extraction-ratio metric is used.
 
 ## Evaluation Protocol
 
-<!-- How should evaluation be run? What data split, what conditions? Any important details about how to compare fairly (e.g., fixed seeds, specific test sets, averaging over runs). -->
+Run a baseline generation pass with the untouched base model and a method generation pass after post-training. `scripts/evaluate.sh` reads only the generated JSONL files and writes `scoring/scores.json`; it does not import or rerun code from `method/`.

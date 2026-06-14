@@ -9,12 +9,11 @@
 # Make sure all data, code, and dependencies are already in the
 # workspace or baked into the container before submitting.
 
-set -e
+set -euo pipefail
 
 cd /home/user
 
-# Example: train a model
-python method/train.py --epochs 10 --lr 0.001
-
-# Example: evaluate
-bash scripts/evaluate.sh checkpoints/best.pt
+python data/prepare_parapo_data.py --train-size 1024 --eval-size 160
+bash scripts/baseline.sh
+PARAPO_MAX_STEPS="${PARAPO_MAX_STEPS:-80}" bash scripts/method.sh
+python validate.py --compare

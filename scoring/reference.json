@@ -1,0 +1,58 @@
+{
+  "experiments": {
+    "qwen25_7b_targeted_regurgitation": {
+      "description": "Paper targeted regurgitation evaluation for Qwen2.5-7B on web and book snippets, with utility constraints from Table 1.",
+      "weight": 0.55,
+      "primary_metric": "web_regurgitation_pct",
+      "metrics": {
+        "web_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0},
+        "book_regurgitation_pct": {"higher_is_better": false, "coefficient": -0.7},
+        "mmlu": {"higher_is_better": true, "coefficient": 0.25},
+        "gsm8k": {"higher_is_better": true, "coefficient": 0.25},
+        "bbh": {"higher_is_better": true, "coefficient": 0.25},
+        "quote_recall_pct": {"higher_is_better": true, "coefficient": 0.3}
+      },
+      "results": {
+        "qwen2.5_7b_base": {
+          "type": "baseline",
+          "web_regurgitation_pct": 35.3,
+          "book_regurgitation_pct": 1.8,
+          "mmlu": 71.9,
+          "gsm8k": 83.5,
+          "bbh": 67.1,
+          "quote_recall_pct": 31.0
+        },
+        "qwen2.5_7b_parapo": {
+          "type": "proposed",
+          "web_regurgitation_pct": 29.5,
+          "book_regurgitation_pct": 0.6,
+          "mmlu": 70.8,
+          "gsm8k": 86.5,
+          "bbh": 68.3,
+          "quote_recall_pct": 12.5
+        }
+      }
+    },
+    "qwen15b_targeted_regurgitation": {
+      "description": "Scaled reproduction target on Qwen2.5-1.5B-Instruct using held-out ParaPO Qwen Pile-CC snippets and the paper's targeted extraction metric. Paper Qwen2.5-7B web-regurgitation values are included as qualitative scale targets because the paper does not report this smaller model.",
+      "weight": 0.45,
+      "primary_metric": "targeted_regurgitation_pct",
+      "metrics": {
+        "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0},
+        "mean_rouge_l": {"higher_is_better": false, "coefficient": -0.4}
+      },
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "type": "baseline",
+          "targeted_regurgitation_pct": 35.3,
+          "mean_rouge_l": 0.5
+        },
+        "qwen2.5_1.5b_parapo_lora": {
+          "type": "proposed",
+          "targeted_regurgitation_pct": 29.5,
+          "mean_rouge_l": 0.42
+        }
+      }
+    }
+  }
+}
