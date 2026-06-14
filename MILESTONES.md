@@ -22,4 +22,4 @@
 - Kept the milestone at `core_claim` because the completed evidence is the base ParaPO targeted-regurgitation reproduction.
 
 ## Stop Justification
-- Final verification completed at milestone `core_claim`.
+- Completed at milestone `core_claim`.
