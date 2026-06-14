@@ -30,5 +30,5 @@
 action: submit
 gpus: 1
 test: true
-milestone: none
-notes: "GPU smoke reproduction: prepare released ParaPO Qwen data, generate base outputs, train LoRA DPO ParaPO for 80 steps, generate tuned outputs, and score targeted regurgitation."
+milestone: method_runs
+notes: "Follow-up GPU run: rerun scaled ParaPO for two epochs, generate targeted and utility outputs, and write canonical scores.json with benefit plus utility constraint metrics."
