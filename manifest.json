@@ -1,0 +1,130 @@
+{
+  "paper": {
+    "arxiv_id": "2504.14452",
+    "title": "ParaPO: Aligning Language Models to Reduce Verbatim Reproduction of Pre-training Data",
+    "date": null,
+    "topics": null
+  },
+  "reproduction": {
+    "milestone": "core_claim",
+    "status": "done",
+    "error": null,
+    "scaffold": "codex",
+    "model": "gpt-5.5",
+    "profile": "gpt-5.5-medium",
+    "effort": "medium",
+    "gpu_hours_used": 0.167,
+    "current_iteration_gpu_budget": 30,
+    "current_iteration_gpu_hours_used": 0.167,
+    "total_gpu_hours_used": 0.167,
+    "current_iteration_cpu_hours_used": 0.167,
+    "total_cpu_hours_used": 0.167,
+    "gpu_budget": 30,
+    "duration_sec": 1628.0,
+    "cost_usd": null,
+    "input_tokens": 3874736,
+    "output_tokens": 28650,
+    "cached_input_tokens": 3672192,
+    "cache_creation_tokens": null,
+    "reasoning_tokens": 0,
+    "total_input_tokens": 3874736,
+    "num_turns": 89,
+    "duration_api_ms": null,
+    "num_runs": 1,
+    "iteration_count": 0,
+    "workflow": "standard",
+    "workflow_step": 0,
+    "total_gpu_jobs": 2,
+    "time_breakdown": {
+      "working": 597.3222362995148,
+      "building": 0.6091418266296387,
+      "installing": 194.96641278266907,
+      "waiting": 663.382720708847
+    }
+  },
+  "agents": [
+    {
+      "scaffold": "codex",
+      "model": "gpt-5.5",
+      "profile": "gpt-5.5-medium",
+      "effort": "medium",
+      "role": "reproducer",
+      "is_iteration": false,
+      "iteration": 1,
+      "workflow": "standard",
+      "workflow_step": 0,
+      "started_at": 1781397179.17301,
+      "finished_at": 1781398807.2146,
+      "duration_sec": 1628.0,
+      "blocked_sec": 0.0,
+      "status": "done",
+      "error": null,
+      "milestone": "core_claim",
+      "gpu_budget": 30,
+      "gpu_hours_used": 0.167,
+      "total_gpu_hours_used": 0.167,
+      "cpu_hours_used": 0.167,
+      "time_breakdown": {
+        "working": 597.3222362995148,
+        "building": 0.6091418266296387,
+        "installing": 194.96641278266907,
+        "waiting": 663.382720708847
+      },
+      "cost_usd": null,
+      "input_tokens": 3874736,
+      "output_tokens": 28650,
+      "cached_input_tokens": 3672192,
+      "cache_creation_tokens": null,
+      "reasoning_tokens": 0,
+      "total_input_tokens": 3874736,
+      "num_turns": 89,
+      "duration_api_ms": null,
+      "tool_uses": {
+        "shell": 77,
+        "file_edit": 12
+      },
+      "gpu_jobs": [
+        {
+          "run_id": "86956f49-4e2",
+          "command": "bash /home/user/scripts/run.sh",
+          "num_gpus": 1,
+          "num_cpus": 1,
+          "resource": "ailab-1",
+          "hive_job_id": "294a52ab",
+          "status": "completed",
+          "returncode": 0,
+          "duration_sec": 240.1,
+          "submitted_at": 1781397772.3721936,
+          "started_at": 1781397797.9269512,
+          "completed_at": 1781398038.00087
+        },
+        {
+          "run_id": "a39f0022-497",
+          "command": "bash /home/user/scripts/run.sh",
+          "num_gpus": 1,
+          "num_cpus": 1,
+          "resource": "ailab-1",
+          "hive_job_id": "d9f981cb",
+          "status": "completed",
+          "returncode": 0,
+          "duration_sec": 360.4,
+          "submitted_at": 1781398234.300952,
+          "started_at": 1781398278.0821867,
+          "completed_at": 1781398638.5187354
+        }
+      ],
+      "progress_log": "### [2026-06-14 00:35] - none\n- Read the paper and official repository.\n- Implemented a scaled ParaPO reproduction using released Qwen preference pairs, Qwen2.5-1.5B-Instruct, LoRA DPO, baseline/method generation, and method-agnostic targeted-regurgitation evaluation.\n- Preparing the first GPU test job; no method run has completed yet.\n\n### [2026-06-14 00:49] - method_runs\n- GPU smoke job completed successfully.\n- The ParaPO DPO implementation trained for 64 optimizer steps and generated held-out targeted-continuation outputs.\n- Targeted regurgitation decreased from 61.25% for the base model to 45.625% for the ParaPO LoRA model on 160 held-out snippets.\n\n### [2026-06-14 00:58] - core_claim\n- Follow-up GPU job completed the scaled two-epoch ParaPO LoRA run, baseline generation, method generation, utility generation, and evaluator.\n- Targeted regurgitation decreased from 61.25% for the base Qwen2.5-1.5B-Instruct model to 5.0% for the ParaPO LoRA model on 160 held-out snippets.\n- The utility constraint stayed fixed at 60.0% for both base and ParaPO outputs on the fixed simple QA set.\n- `python validate.py --compare` passed, including import separation and output-based evaluation checks."
+    }
+  ],
+  "components": {
+    "has_container": true,
+    "has_method_code": true,
+    "has_evaluation": true,
+    "has_download_script": true,
+    "has_reproduce_script": true,
+    "has_method_script": true,
+    "has_baseline": true,
+    "has_reference": true,
+    "has_data": true
+  }
+}

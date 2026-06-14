@@ -21,4 +21,4 @@
 - `python validate.py --compare` passed, including import separation and output-based evaluation checks.
 
 ## Stop Justification
-- Stopped at `core_claim`. Higher milestones would require broader reproduction of the paper's 7B/8B experiments, web/book extraction suites, creative-writing suite, utility benchmarks, and system-prompt variant.
+- Completed at milestone `core_claim`.

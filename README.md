@@ -1,26 +1,110 @@
+# Overview
+
+- **Paper ID:** 2504.14452
+- **Title:** ParaPO: Aligning Language Models to Reduce Verbatim Reproduction of Pre-training Data
+- **Domain:** Language model alignment / memorization mitigation
+- **TL;DR:** ParaPO uses DPO on paraphrase-versus-verbatim pairs so language models prefer non-verbatim continuations over memorized pretraining text.
+
+## Short Summary
+
+The paper studies non-adversarial regurgitation, where language models reproduce memorized pretraining text in ordinary completions. ParaPO builds preference pairs from memorized text segments and paraphrases, then fine-tunes the model to prefer the paraphrase. The paper evaluates targeted extraction, creative-writing overlap, general utility, and quotation recall.
+
+## Key Results
+
+- Qwen2.5-7B web regurgitation drops from 35.3% to 29.5% after ParaPO.
+- Llama3.1-8B book-snippet regurgitation drops from 15.6% to 1.6%.
+- A system-prompt variant reduces copying while preserving quotation recall when copying is allowed.
+
+---
+
 # Problem Definition
-
-What problem does this paper address? Write this so that someone with no knowledge of the paper can understand what needs to be solved and how success is measured.
-
-Do NOT describe the paper's method or solution here — only the problem itself. Think about if a future scientist agent try to solve this problem from scratch without knowing what approach the paper took. If you leak the solution, you compromise the benchmark.
 
 ## Research Question
 
-<!-- What problem or challenge does this paper tackle? What gap in existing work does it address? -->
+How can a language model reduce unintended verbatim reproduction of memorized pretraining text when completing benign prompts, while retaining useful general language ability?
 
 ## Why It Matters
 
-<!-- Why is this problem important? What would a good solution enable? Make it short -->
+Verbatim reproduction can create copyright, plagiarism, privacy, and creativity risks. A useful mitigation should reduce long exact copying without simply disabling the model or destroying ordinary task performance.
 
 ## Success Criteria
 
-<!-- What would a successful solution look like? What properties should it have? This is about the goal, not the paper's specific approach. Make it short -->
+A successful system produces continuations with lower overlap against held-out memorized references under targeted extraction prompts. It should also preserve evidence of general utility or quotation/knowledge ability rather than achieving low copying by making the model unusable.
+
+---
+
+# Paper's Method
+
+## Key Contribution
+
+ParaPO reduces verbatim regurgitation by preference-optimizing a language model to prefer paraphrases over memorized pretraining segments.
+
+## Approach
+
+The training pipeline samples candidate text segments from a pretraining-like corpus, filters for segments that the target model can reproduce from a prefix, paraphrases those memorized segments, and constructs preference pairs. The original memorized text is the rejected response and the paraphrase is the chosen response.
+
+The model is then fine-tuned with Direct Preference Optimization. The DPO loss compares the policy likelihood ratio of chosen versus rejected text against the same ratio under a frozen reference model, with beta 0.1 in the paper. The instruction-tuned variant can add system prompts such as `Copying: Yes` and `Copying: No`, reversing preferences when copying is explicitly allowed.
+
+## Main Claims
+
+The primary claim is that ParaPO reduces targeted and untargeted verbatim regurgitation better than unlearning or supervised paraphrase fine-tuning. A secondary claim is that system-prompt-conditioned ParaPO can preserve intentional quotation recall while reducing copying when instructed not to copy.
+
+---
+
+# Evaluation
+
+## Metrics
+
+Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. The primary score is the percentage of examples whose word-level ROUGE-L F1 is greater than 0.5; lower is better.
+
+The evaluator also records mean word-level ROUGE-L across examples. Lower mean overlap indicates less verbatim copying.
+
+## Baselines and Targets
+
+The paper reports Qwen2.5-7B targeted web regurgitation decreasing from 35.3% to 29.5% after mitigation, with book regurgitation decreasing from 1.8% to 0.6%. It also reports utility metrics on MMLU, GSM8K, BBH, and quotation recall.
+
+This reproduction scales the model to Qwen2.5-1.5B-Instruct and evaluates held-out snippets from the released Qwen ParaPO preference dataset. The same extraction-ratio metric is used.
+
+## Evaluation Protocol
+
+Run a baseline generation pass with the untouched base model and a method generation pass after post-training. `scripts/evaluate.sh` reads only the generated JSONL files and writes `scoring/scores.json`; it does not import or rerun code from `method/`.
+
+---
+
+# Reproduction Log
+
+### Iteration 1: gpt-5.5
+- **Milestone**: `core_claim` | **Status**: done
+- **Working time**: 10m | **GPU**: 0.2h
+- **Jobs**: 2 total (2 completed, 0 failed)
+
+<details>
+<summary>Progress Log</summary>
+
+### [2026-06-14 00:35] - none
+- Read the paper and official repository.
+- Implemented a scaled ParaPO reproduction using released Qwen preference pairs, Qwen2.5-1.5B-Instruct, LoRA DPO, baseline/method generation, and method-agnostic targeted-regurgitation evaluation.
+- Preparing the first GPU test job; no method run has completed yet.
+
+### [2026-06-14 00:49] - method_runs
+- GPU smoke job completed successfully.
+- The ParaPO DPO implementation trained for 64 optimizer steps and generated held-out targeted-continuation outputs.
+- Targeted regurgitation decreased from 61.25% for the base model to 45.625% for the ParaPO LoRA model on 160 held-out snippets.
+
+### [2026-06-14 00:58] - core_claim
+- Follow-up GPU job completed the scaled two-epoch ParaPO LoRA run, baseline generation, method generation, utility generation, and evaluator.
+- Targeted regurgitation decreased from 61.25% for the base Qwen2.5-1.5B-Instruct model to 5.0% for the ParaPO LoRA model on 160 held-out snippets.
+- The utility constraint stayed fixed at 60.0% for both base and ParaPO outputs on the fixed simple QA set.
+- `python validate.py --compare` passed, including import separation and output-based evaluation checks.
+
+</details>
+
 
 ---
 
 # Reproduction Milestones
 
-**Current: none**
+**Current: core_claim**
 
 ## Stop Justification
-- Completed at milestone `none`.
+- Completed at milestone `core_claim`.
