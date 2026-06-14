@@ -1,0 +1,16 @@
+{
+  "experiments": {
+    "qwen15b_targeted_regurgitation": {
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "targeted_regurgitation_pct": 61.25000000000001,
+          "mean_rouge_l": 0.6477732511678209
+        },
+        "qwen2.5_1.5b_parapo_lora": {
+          "targeted_regurgitation_pct": 45.625,
+          "mean_rouge_l": 0.5007331588558666
+        }
+      }
+    }
+  }
+}
