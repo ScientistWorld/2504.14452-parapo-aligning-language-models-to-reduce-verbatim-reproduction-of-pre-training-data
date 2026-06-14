@@ -91,8 +91,10 @@ def main() -> None:
     results = {
         "experiments": {
             "qwen15b_targeted_regurgitation": {
-                "qwen2.5_1.5b_base": base_scores,
-                "qwen2.5_1.5b_parapo_lora": method_scores,
+                "results": {
+                    "qwen2.5_1.5b_base": base_scores,
+                    "qwen2.5_1.5b_parapo_lora": method_scores,
+                }
             }
         }
     }

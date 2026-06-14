@@ -1,17 +1,19 @@
 {
   "experiments": {
     "qwen15b_targeted_regurgitation": {
-      "qwen2.5_1.5b_base": {
-        "targeted_regurgitation_pct": 61.25000000000001,
-        "targeted_nonregurgitation_pct": 38.74999999999999,
-        "mean_rouge_l": 0.6477732511678207,
-        "utility_accuracy_pct": 60.0
-      },
-      "qwen2.5_1.5b_parapo_lora": {
-        "targeted_regurgitation_pct": 5.0,
-        "targeted_nonregurgitation_pct": 95.0,
-        "mean_rouge_l": 0.17061461084759583,
-        "utility_accuracy_pct": 60.0
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "targeted_regurgitation_pct": 61.25000000000001,
+          "targeted_nonregurgitation_pct": 38.74999999999999,
+          "mean_rouge_l": 0.6477732511678207,
+          "utility_accuracy_pct": 60.0
+        },
+        "qwen2.5_1.5b_parapo_lora": {
+          "targeted_regurgitation_pct": 5.0,
+          "targeted_nonregurgitation_pct": 95.0,
+          "mean_rouge_l": 0.17061461084759583,
+          "utility_accuracy_pct": 60.0
+        }
       }
     }
   }
