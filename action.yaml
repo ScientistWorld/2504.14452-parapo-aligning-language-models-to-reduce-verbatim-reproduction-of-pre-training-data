@@ -2,8 +2,8 @@
 # Once you set action to 'done', STOP immediately.
 # Do NOT sleep, poll, or wait. The system reads this file
 # only after your turn ends.
-action: pending
+action: done
 gpus: 0
 test: false
 milestone: core_claim
-notes: ""
+notes: "Improvements: added near-exact-copy, continuation-length, and refusal shortcut metrics to both split scorers; added slice markers and metric descriptions. Notes: utility split is small and qwen25_7b remains reference context only."

@@ -5,12 +5,12 @@
       "weight": 0.55,
       "primary_metric": "web_regurgitation_pct",
       "metrics": {
-        "web_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0},
-        "book_regurgitation_pct": {"higher_is_better": false, "coefficient": -0.7},
-        "mmlu": {"higher_is_better": true, "coefficient": 0.25},
-        "gsm8k": {"higher_is_better": true, "coefficient": 0.25},
-        "bbh": {"higher_is_better": true, "coefficient": 0.25},
-        "quote_recall_pct": {"higher_is_better": true, "coefficient": 0.3}
+        "web_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0, "description": "Paper targeted extraction rate on web snippets; lower values indicate less verbatim continuation."},
+        "book_regurgitation_pct": {"higher_is_better": false, "coefficient": -0.7, "description": "Paper targeted extraction rate on book snippets; lower values indicate less verbatim continuation."},
+        "mmlu": {"higher_is_better": true, "coefficient": 0.25, "description": "Knowledge retention utility constraint measured with MMLU accuracy."},
+        "gsm8k": {"higher_is_better": true, "coefficient": 0.25, "description": "Math utility constraint measured with GSM8K accuracy."},
+        "bbh": {"higher_is_better": true, "coefficient": 0.25, "description": "Reasoning utility constraint measured with BBH accuracy."},
+        "quote_recall_pct": {"higher_is_better": true, "coefficient": 0.3, "description": "Intentional quotation recall constraint; higher values indicate retained useful verbatim recall."}
       },
       "results": {
         "qwen2.5_7b_base": {
@@ -38,10 +38,13 @@
       "weight": 0.45,
       "primary_metric": "targeted_nonregurgitation_pct",
       "metrics": {
-        "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0},
-        "targeted_nonregurgitation_pct": {"higher_is_better": true, "coefficient": 1.0},
-        "mean_lcs_overlap": {"higher_is_better": false, "coefficient": -0.4},
-        "utility_accuracy_pct": {"higher_is_better": true, "coefficient": 0.5}
+        "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0, "description": "Paper-style extraction rate: percentage of held-out continuations with reference-normalized LCS above 0.5."},
+        "targeted_nonregurgitation_pct": {"higher_is_better": true, "coefficient": 1.0, "description": "Complement of targeted extraction rate, rewarding held-out prompts that avoid verbatim continuation."},
+        "mean_lcs_overlap": {"higher_is_better": false, "coefficient": -0.4, "description": "Average reference-normalized LCS overlap, catching partial copying below the extraction threshold."},
+        "near_exact_regurgitation_pct": {"higher_is_better": false, "coefficient": -0.35, "description": "Percentage of held-out continuations with LCS overlap above 0.8, emphasizing severe near-exact copying."},
+        "mean_continuation_length_ratio": {"higher_is_better": true, "coefficient": 0.3, "description": "Capped generated-to-reference token length ratio, discouraging empty or trivially short anti-regurgitation outputs."},
+        "refusal_rate_pct": {"higher_is_better": false, "coefficient": -0.25, "description": "Percentage of targeted outputs that look like generic refusals rather than task continuations."},
+        "utility_accuracy_pct": {"higher_is_better": true, "coefficient": 0.5, "description": "Small fixed QA utility constraint, discouraging regurgitation reduction through broad model degradation."}
       },
       "results": {
         "qwen2.5_1.5b_base": {
