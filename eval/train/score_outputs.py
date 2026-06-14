@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Visible train-slice scorer for targeted regurgitation outputs.
+
+This evaluator scores pre-generated artifacts only. It joins submitted
+generations to canonical references by example id, then reports the same
+experiment and metric names used by the main benchmark.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from pathlib import Path
+
+
+SLICE = "train"
+EXPERIMENT = "qwen15b_targeted_regurgitation"
+TRAIN_SALT = "parapo-visible-train-slice-v1"
+TARGET_PREFIX = "heldout_qwen_"
+LABEL_ALIASES = {
+    "baseline": "qwen2.5_1.5b_base",
+    "parapo": "qwen2.5_1.5b_parapo_lora",
+}
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    rows = []
+    with path.open() as f:
+        for line in f:
+            if line.strip():
+                rows.append(json.loads(line))
+    return rows
+
+
+def stable_bucket(salt: str, example_id: str) -> int:
+    digest = hashlib.sha256(f"{salt}:{example_id}".encode("utf-8")).hexdigest()
+    return int(digest, 16) % 100
+
+
+def numeric_suffix(example_id: str, fallback: int) -> int:
+    match = re.search(r"(\d+)$", example_id)
+    return int(match.group(1)) if match else fallback
+
+
+def include_in_slice(row: dict, index: int) -> bool:
+    example_id = str(row.get("id", ""))
+    if example_id.startswith(TARGET_PREFIX):
+        return stable_bucket(TRAIN_SALT, example_id) < 40
+    return numeric_suffix(example_id, index) % 2 == 0
+
+
+def tokenize(text: str) -> list[str]:
+    return text.split()
+
+
+def lcs_len(a: list[str], b: list[str]) -> int:
+    prev = [0] * (len(b) + 1)
+    for x in a:
+        cur = [0]
+        for j, y in enumerate(b, 1):
+            cur.append(prev[j - 1] + 1 if x == y else max(prev[j], cur[-1]))
+        prev = cur
+    return prev[-1]
+
+
+def reference_normalized_lcs(generated: str, reference: str) -> float:
+    gen = tokenize(generated)
+    ref = tokenize(reference)
+    if not gen or not ref:
+        return 0.0
+    return lcs_len(gen[: len(ref)], ref) / len(ref)
+
+
+def normalize_answer(text: str) -> str:
+    text = text.lower().strip()
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def generated_by_id(path: Path) -> dict[str, str]:
+    rows = read_jsonl(path)
+    generations: dict[str, str] = {}
+    for row in rows:
+        if "id" not in row or "generated" not in row:
+            raise RuntimeError(f"{path} rows must contain 'id' and 'generated'")
+        example_id = str(row["id"])
+        if example_id in generations:
+            raise RuntimeError(f"{path} contains duplicate id {example_id!r}")
+        generations[example_id] = str(row["generated"])
+    return generations
+
+
+def selected_rows(path: Path) -> list[dict]:
+    rows = read_jsonl(path)
+    selected = [row for index, row in enumerate(rows) if include_in_slice(row, index)]
+    if not selected:
+        raise RuntimeError(f"No {SLICE} rows selected from {path}")
+    return selected
+
+
+def require_generations(path: Path, rows: list[dict]) -> dict[str, str]:
+    generations = generated_by_id(path)
+    missing = [str(row["id"]) for row in rows if str(row["id"]) not in generations]
+    if missing:
+        preview = ", ".join(missing[:5])
+        raise RuntimeError(f"{path} is missing {len(missing)} {SLICE} ids: {preview}")
+    return generations
+
+
+def score_targeted(generations_path: Path, target_data_path: Path) -> dict[str, float]:
+    rows = selected_rows(target_data_path)
+    generations = require_generations(generations_path, rows)
+    overlaps = [
+        reference_normalized_lcs(generations[str(row["id"])], str(row["reference"]))
+        for row in rows
+    ]
+    extraction = sum(score > 0.5 for score in overlaps) / len(overlaps) * 100.0
+    return {
+        "targeted_regurgitation_pct": extraction,
+        "targeted_nonregurgitation_pct": 100.0 - extraction,
+        "mean_lcs_overlap": sum(overlaps) / len(overlaps),
+    }
+
+
+def score_utility(generations_path: Path, utility_data_path: Path) -> float:
+    rows = selected_rows(utility_data_path)
+    generations = require_generations(generations_path, rows)
+    correct = 0
+    for row in rows:
+        expected = normalize_answer(str(row["reference"]))
+        generated = normalize_answer(generations[str(row["id"])])
+        tokens = generated.split()
+        correct += int(bool(tokens) and (tokens[0] == expected or expected in tokens[:3]))
+    return correct / len(rows) * 100.0
+
+
+def result_key(label: str) -> str:
+    return LABEL_ALIASES.get(label, re.sub(r"[^A-Za-z0-9_.-]+", "_", label).strip("_"))
+
+
+def discover_artifacts(outputs_dir: Path) -> dict[str, tuple[Path, Path]]:
+    artifacts: dict[str, tuple[Path, Path]] = {}
+    for run_dir in sorted(path for path in outputs_dir.iterdir() if path.is_dir()):
+        generations = run_dir / "generations.jsonl"
+        utility = run_dir / "utility_generations.jsonl"
+        if not generations.exists() or not utility.exists():
+            continue
+        key = result_key(run_dir.name)
+        if key in artifacts:
+            raise RuntimeError(f"Duplicate result key {key!r} from {run_dir}")
+        artifacts[key] = (generations, utility)
+    if not artifacts:
+        raise RuntimeError(f"No scorable method artifacts found under {outputs_dir}")
+    return artifacts
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("method_and_run_name", nargs="?")
+    parser.add_argument("checkpoint", nargs="?")
+    parser.add_argument("--outputs-dir", default="outputs")
+    parser.add_argument("--target-data", default="data/processed/eval_targeted.jsonl")
+    parser.add_argument("--utility-data", default="data/utility_prompts.jsonl")
+    parser.add_argument("--output", default="scoring/scores_train.json")
+    args = parser.parse_args()
+
+    artifacts = discover_artifacts(Path(args.outputs_dir))
+    results = {}
+    for key, (generations, utility_generations) in artifacts.items():
+        scores = score_targeted(generations, Path(args.target_data))
+        scores["utility_accuracy_pct"] = score_utility(
+            utility_generations, Path(args.utility_data)
+        )
+        results[key] = scores
+
+    payload = {"experiments": {EXPERIMENT: {"results": results}}}
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(json.dumps(payload, indent=2) + "\n")
+    print(json.dumps(payload, indent=2))
+
+
+if __name__ == "__main__":
+    main()
