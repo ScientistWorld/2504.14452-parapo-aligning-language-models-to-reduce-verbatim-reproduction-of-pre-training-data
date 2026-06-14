@@ -25,9 +25,8 @@ if [ ! -s data/downloads/dpo_data_pile_cc_qwen.jsonl ]; then
   mv data/downloads/dpo_data_pile_cc_qwen.jsonl.tmp data/downloads/dpo_data_pile_cc_qwen.jsonl
 fi
 
-if [ ! -f data/downloads/Qwen2.5-1.5B-Instruct/.download_complete ]; then
+if [ ! -f data/downloads/Qwen2.5-1.5B-Instruct/config.json ]; then
   rm -rf data/downloads/Qwen2.5-1.5B-Instruct
   huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
     --local-dir data/downloads/Qwen2.5-1.5B-Instruct
-  touch data/downloads/Qwen2.5-1.5B-Instruct/.download_complete
 fi

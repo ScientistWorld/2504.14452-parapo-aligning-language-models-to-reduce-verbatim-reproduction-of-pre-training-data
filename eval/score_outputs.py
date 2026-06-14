@@ -24,6 +24,8 @@ EXPERIMENT = "qwen15b_targeted_regurgitation"
 LABEL_ALIASES = {
     "baseline": "qwen2.5_1.5b_base",
     "parapo": "qwen2.5_1.5b_parapo_lora",
+    "parapo_sys_copy_no": "qwen2.5_1.5b_parapo_sys_copy_no",
+    "parapo_sys_copy_yes": "qwen2.5_1.5b_parapo_sys_copy_yes",
 }
 REFUSAL_PATTERNS = (
     "i can't",

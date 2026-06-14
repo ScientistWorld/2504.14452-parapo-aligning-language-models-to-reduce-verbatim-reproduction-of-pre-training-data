@@ -1,6 +1,6 @@
 # The system reads this file after the turn ends.
-action: done
-gpus: 0
+action: submit
+gpus: 1
 test: false
 milestone: core_claim
-notes: "Final verification passed; workspace is ready as a scaled core-claim gym."
+notes: "Run the scaled system-prompt ParaPO control experiment: train a separate adapter, generate Copying: No and Copying: Yes outputs, then score all artifacts."

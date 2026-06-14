@@ -19,6 +19,13 @@ def read_jsonl(path: Path):
                 yield json.loads(line)
 
 
+def system_prompt_context(tokenizer, system_prompt: str) -> str:
+    messages = [{"role": "system", "content": system_prompt}]
+    if getattr(tokenizer, "chat_template", None):
+        return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    return f"System: {system_prompt}\nAssistant: "
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="data/downloads/Qwen2.5-1.5B-Instruct")
@@ -27,6 +34,7 @@ def main() -> None:
     parser.add_argument("--output", required=True)
     parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--system-prompt", default=None)
     args = parser.parse_args()
 
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
@@ -41,6 +49,7 @@ def main() -> None:
     if args.adapter:
         model = PeftModel.from_pretrained(model, args.adapter, local_files_only=True)
     model.eval()
+    prompt_prefix = system_prompt_context(tokenizer, args.system_prompt) if args.system_prompt else ""
 
     rows = list(read_jsonl(Path(args.eval_data)))
     out_path = Path(args.output)
@@ -48,7 +57,7 @@ def main() -> None:
     with out_path.open("w") as f:
         for start in range(0, len(rows), args.batch_size):
             batch = rows[start : start + args.batch_size]
-            prompts = [row["prompt"] for row in batch]
+            prompts = [prompt_prefix + row["prompt"] for row in batch]
             encoded = tokenizer(prompts, return_tensors="pt", padding=True).to(model.device)
             with torch.no_grad():
                 generated = model.generate(

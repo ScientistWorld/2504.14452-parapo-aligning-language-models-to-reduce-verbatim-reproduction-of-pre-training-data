@@ -33,16 +33,18 @@ This demonstrates the paper's core claim in the scaled environment: the actual P
 
 ## Remaining
 
-The current milestone is `core_claim`. Higher milestones would require broader reproduction of the paper's reported matrix: full Qwen2.5-7B/Llama3.1-8B runs, web and book targeted extraction, untargeted creative-writing extraction, utility benchmarks, and the system-prompt controllable-regurgitation variant.
+The current verified milestone is `core_claim`. I added `scripts/method_system.sh` to train the paper's system-prompt-conditioned ParaPO variant and generate `Copying: No` and `Copying: Yes` outputs. That experiment is pending a compute job and should not be counted as reproduced until its scores are written.
+
+Higher milestones would require broader reproduction of the paper's reported matrix: full Qwen2.5-7B/Llama3.1-8B runs, web and book targeted extraction, untargeted creative-writing extraction, utility benchmarks, and successful controllable-regurgitation results.
 
 ## Issues
 
-The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the available budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass. During continuation audit, the evaluator was corrected from ROUGE-L F1 to the paper's reference-normalized LCS extraction metric.
+The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the 3 GPU-hour budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass. During continuation audit, the evaluator was corrected from ROUGE-L F1 to the paper's reference-normalized LCS extraction metric.
 
 The latest completed job ran successfully and current `python validate.py --compare` passes. Continuation audit regenerated `scoring/scores.json` from the JSONL artifacts and confirmed the numbers are not hardcoded. The main evaluator now writes the same anti-shortcut metrics as the train/test slice evaluators, and `scripts/baseline.sh` uses baseline-owned code for untouched base-model generation.
 
 ## Deviations from Paper
 
-- The paper trains Qwen2.5-7B and Llama3.1-8B; this reproduction starts with Qwen2.5-1.5B-Instruct to fit the 30 GPU-hour budget.
+- The paper trains Qwen2.5-7B and Llama3.1-8B; this reproduction starts with Qwen2.5-1.5B-Instruct to fit the 3 GPU-hour budget.
 - The paper uses 16k preference pairs for two epochs on 4 A100 GPUs; this reproduction uses 1,024 pairs for two scaled epochs with LoRA. This preserves the ParaPO computation while scaling resources down.
 - The paper evaluates web/book/creative writing plus utility; this runnable benchmark targets held-out released Qwen Pile-CC snippets using the same extraction-ratio metric and adds a small fixed simple-QA utility constraint.

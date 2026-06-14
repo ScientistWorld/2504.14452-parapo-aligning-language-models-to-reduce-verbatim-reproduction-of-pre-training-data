@@ -28,16 +28,23 @@ class PreferenceDataset(Dataset):
             for line in f:
                 if line.strip():
                     row = json.loads(line)
-                    self.rows.append(
-                        {
-                            "chosen": tokenizer(
-                                row["chosen"], truncation=True, max_length=max_length, add_special_tokens=True
-                            )["input_ids"],
-                            "rejected": tokenizer(
-                                row["rejected"], truncation=True, max_length=max_length, add_special_tokens=True
-                            )["input_ids"],
-                        }
-                    )
+                    self.rows.append({
+                        "chosen": self._encode(tokenizer, row.get("prompt", ""), row["chosen"], max_length),
+                        "rejected": self._encode(tokenizer, row.get("prompt", ""), row["rejected"], max_length),
+                    })
+
+    @staticmethod
+    def _encode(tokenizer, prompt: str, response: str, max_length: int) -> dict[str, list[int]]:
+        if prompt:
+            prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
+            response_ids = tokenizer(response, add_special_tokens=False)["input_ids"]
+            input_ids = (prompt_ids + response_ids)[:max_length]
+            loss_mask = [0] * min(len(prompt_ids), len(input_ids))
+            loss_mask.extend([1] * (len(input_ids) - len(loss_mask)))
+            return {"input_ids": input_ids, "loss_mask": loss_mask}
+
+        input_ids = tokenizer(response, truncation=True, max_length=max_length, add_special_tokens=True)["input_ids"]
+        return {"input_ids": input_ids, "loss_mask": [1] * len(input_ids)}
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -51,26 +58,27 @@ def make_collator(tokenizer):
 
     def collate(rows):
         flat = []
-        labels = []
+        masks = []
         for row in rows:
-            flat.append(torch.tensor(row["chosen"], dtype=torch.long))
-            labels.append("chosen")
-            flat.append(torch.tensor(row["rejected"], dtype=torch.long))
-            labels.append("rejected")
+            flat.append(torch.tensor(row["chosen"]["input_ids"], dtype=torch.long))
+            masks.append(torch.tensor(row["chosen"]["loss_mask"], dtype=torch.long))
+            flat.append(torch.tensor(row["rejected"]["input_ids"], dtype=torch.long))
+            masks.append(torch.tensor(row["rejected"]["loss_mask"], dtype=torch.long))
         padded = torch.nn.utils.rnn.pad_sequence(flat, batch_first=True, padding_value=pad_id)
+        loss_mask = torch.nn.utils.rnn.pad_sequence(masks, batch_first=True, padding_value=0)
         attention = padded.ne(pad_id).long()
-        return {"input_ids": padded, "attention_mask": attention, "labels": labels}
+        return {"input_ids": padded, "attention_mask": attention, "loss_mask": loss_mask}
 
     return collate
 
 
-def sequence_logps(model, input_ids, attention_mask):
+def sequence_logps(model, input_ids, attention_mask, loss_mask):
     labels = input_ids[:, 1:].contiguous()
     outputs = model(input_ids=input_ids, attention_mask=attention_mask)
     logits = outputs.logits[:, :-1, :].contiguous()
     log_probs = F.log_softmax(logits, dim=-1)
     token_logps = torch.gather(log_probs, 2, labels.unsqueeze(-1)).squeeze(-1)
-    mask = attention_mask[:, 1:].contiguous().float()
+    mask = (attention_mask[:, 1:] * loss_mask[:, 1:]).contiguous().float()
     return (token_logps * mask).sum(dim=1)
 
 
@@ -148,9 +156,10 @@ def main() -> None:
         for batch in loader:
             input_ids = batch["input_ids"].to(policy.device)
             attention_mask = batch["attention_mask"].to(policy.device)
-            policy_logps = sequence_logps(policy, input_ids, attention_mask)
+            loss_mask = batch["loss_mask"].to(policy.device)
+            policy_logps = sequence_logps(policy, input_ids, attention_mask, loss_mask)
             with torch.no_grad():
-                ref_logps = sequence_logps(ref, input_ids, attention_mask)
+                ref_logps = sequence_logps(ref, input_ids, attention_mask, loss_mask)
             policy_chosen, policy_rejected = policy_logps[0::2], policy_logps[1::2]
             ref_chosen, ref_rejected = ref_logps[0::2], ref_logps[1::2]
             loss, logits = dpo_loss(policy_chosen, policy_rejected, ref_chosen, ref_rejected, args.beta)
