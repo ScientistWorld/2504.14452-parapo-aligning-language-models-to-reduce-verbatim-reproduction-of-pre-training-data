@@ -18,4 +18,4 @@
 - Re-scored the existing job artifacts after the metric fix; the ParaPO reduction and utility constraint still support `core_claim`.
 
 ## Stop Justification
-- Completed at milestone `core_claim`; the audited evaluator now matches the paper's targeted extraction definition, and broader paper coverage remains possible.
+- Completed at milestone `core_claim`.

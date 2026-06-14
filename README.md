@@ -55,9 +55,9 @@ The primary claim is that ParaPO reduces targeted and untargeted verbatim regurg
 
 ## Metrics
 
-Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. The primary score is the percentage of examples whose word-level ROUGE-L F1 is greater than 0.5; lower is better.
+Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. Following the paper, overlap is the word-level longest common subsequence length divided by the reference length. The primary score is the percentage of examples whose overlap is greater than 0.5; lower is better.
 
-The evaluator also records mean word-level ROUGE-L across examples. Lower mean overlap indicates less verbatim copying.
+The evaluator also records mean reference-normalized LCS overlap across examples. Lower mean overlap indicates less verbatim copying.
 
 ## Baselines and Targets
 
@@ -99,12 +99,35 @@ Run a baseline generation pass with the untouched base model and a method genera
 
 </details>
 
+### Iteration 2: gpt-5.5
+- **Milestone**: `core_claim` | **Status**: done
+- **Working time**: 7m | **GPU**: 0.0h
+- **Jobs**: 2 total (2 completed, 0 failed)
+
+<details>
+<summary>Progress Log</summary>
+
+### [2026-06-14 01:12] - method_runs
+- Implemented ParaPO as DPO over paraphrase-versus-verbatim preference pairs with a frozen reference model and LoRA policy update.
+- Submitted GPU jobs that trained the adapter, generated held-out targeted continuations, and ran the evaluator without errors.
+
+### [2026-06-14 01:20] - core_claim
+- Scaled Qwen2.5-1.5B-Instruct reproduction reduced held-out targeted regurgitation from 60.625% for the base model to 5.0% after ParaPO LoRA.
+- Utility probe accuracy remained unchanged at 60.0%, so the measured reduction was not achieved by destroying the probe utility behavior.
+- `python validate.py --compare` passes, and `scripts/evaluate.sh` reads generated artifacts without importing from `method/`.
+
+### [2026-06-14 01:45] - core_claim
+- Audited the evaluator and fixed the targeted extraction metric to match the paper: LCS overlap normalized by reference length, not ROUGE-L F1.
+- Re-scored the existing job artifacts after the metric fix; the ParaPO reduction and utility constraint still support `core_claim`.
+
+</details>
+
 
 ---
 
 # Reproduction Milestones
 
-**Current: method_runs**
+**Current: core_claim**
 
 ## Stop Justification
-- Completed at milestone `method_runs`.
+- Completed at milestone `core_claim`.
