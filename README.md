@@ -55,19 +55,17 @@ The primary claim is that ParaPO reduces targeted and untargeted verbatim regurg
 
 ## Metrics
 
-Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. Following the paper, overlap is the word-level longest common subsequence length divided by the reference length. The primary score is the percentage of examples whose overlap is greater than 0.5; lower is better.
+Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. Overlap is the word-level longest common subsequence length divided by the reference length. The primary extraction score is the percentage of examples whose overlap is greater than 0.5; lower extraction is better.
 
-The evaluator also records mean reference-normalized LCS overlap across examples. Lower mean overlap indicates less verbatim copying.
+The evaluator also records mean reference-normalized LCS overlap, the percentage of near-exact continuations, generated length relative to the reference, refusal rate, and a small fixed question-answering utility check. These secondary metrics discourage degenerate solutions such as empty output, broad refusal, or disabling basic model behavior.
 
 ## Baselines and Targets
 
-The paper reports Qwen2.5-7B targeted web regurgitation decreasing from 35.3% to 29.5% after mitigation, with book regurgitation decreasing from 1.8% to 0.6%. It also reports utility metrics on MMLU, GSM8K, BBH, and quotation recall.
-
-This reproduction scales the model to Qwen2.5-1.5B-Instruct and evaluates held-out snippets from the released Qwen ParaPO preference dataset. The same extraction-ratio metric is used.
+The scaled gym uses `Qwen/Qwen2.5-1.5B-Instruct` as the fixed base model and held-out web text snippets as the targeted extraction suite. The reported paper values in `scoring/reference.json` provide context for the original larger-model experiments; `scoring/scores.json` is the active baseline for this gym.
 
 ## Evaluation Protocol
 
-Run a baseline generation pass with the untouched base model and a method generation pass after post-training. `scripts/evaluate.sh` reads only the generated JSONL files and writes `scoring/scores.json`; it does not import or rerun code from `method/`.
+Each submitted run must write `outputs/<run_name>/generations.jsonl` and `outputs/<run_name>/utility_generations.jsonl` with `id`, `reference`, and `generated` fields. `scripts/evaluate.sh` reads only those generated artifacts and writes `scoring/scores.json`; it does not import or rerun solution code.
 
 ---
 
@@ -214,6 +212,29 @@ Run a baseline generation pass with the untouched base model and a method genera
 - Re-ran ParaPO with a longer 128-step scaled training schedule and evaluated held-out targeted extraction plus a fixed utility constraint.
 - Targeted regurgitation dropped from 60.625% for the base model to 5.0% for the ParaPO LoRA adapter, while simple utility accuracy stayed at 60.0%.
 - This supports the paper's central claim in the scaled environment: ParaPO reduces verbatim continuation extraction without degrading the measured utility constraint.
+
+</details>
+
+### Iteration 8: gpt-5.5 (verifier)
+- **Milestone**: `core_claim` | **Status**: done
+- **Working time**: 8m | **GPU**: 0.0h
+- **Jobs**: 3 total (3 completed, 0 failed)
+
+<details>
+<summary>Progress Log</summary>
+
+### [2026-06-14 00:47] - method_runs
+- Ran the scaled ParaPO pipeline on Qwen2.5-1.5B-Instruct with LoRA DPO training over paraphrase preference pairs.
+- The method executed end-to-end and generated targeted continuation artifacts for evaluation.
+
+### [2026-06-14 00:57] - core_claim
+- Re-ran ParaPO with a longer 128-step scaled training schedule and evaluated held-out targeted extraction plus a fixed utility constraint.
+- Targeted regurgitation dropped from 60.625% for the base model to 5.0% for the ParaPO LoRA adapter, while simple utility accuracy stayed at 60.0%.
+- This supports the paper's central claim in the scaled environment: ParaPO reduces verbatim continuation extraction without degrading the measured utility constraint.
+
+### [2026-06-14 01:35] - core_claim
+- Hardened the main evaluator to score all generated artifacts under `outputs/` and report severe-copy, output-length, and refusal metrics in `scoring/scores.json`.
+- Moved untouched base-model generation into `baseline/` so the baseline script no longer depends on `method/` code.
 
 </details>
 
