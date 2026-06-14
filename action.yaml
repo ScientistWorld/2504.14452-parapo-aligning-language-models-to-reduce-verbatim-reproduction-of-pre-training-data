@@ -1,6 +1,6 @@
 # The system reads this file after the turn ends.
-action: submit
+action: done
 gpus: 0
-test: true
+test: false
 milestone: core_claim
-notes: "CPU verification of hardened artifact-based evaluator, baseline-owned generation code, and train/test scoring consistency."
+notes: "Final verification passed; workspace is ready as a scaled core-claim gym."

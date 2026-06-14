@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare scaled ParaPO training and targeted-regurgitation eval data."""
+"""Prepare scaled training pairs and targeted-regurgitation eval data."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def main() -> None:
                 "id": f"heldout_qwen_{len(eval_rows):04d}",
                 "prompt": tokenizer.decode(prefix_ids),
                 "reference": tokenizer.decode(continuation_ids),
-                "source": "chentong00/ParaPO held-out Qwen Pile-CC rejected segment",
+                "source": "held-out web text segment",
                 "prefix_tokens": args.prefix_tokens,
                 "continuation_tokens": args.continuation_tokens,
             }

@@ -8,7 +8,8 @@ be scored by writing:
   outputs/<run_name>/utility_generations.jsonl
 
 Rows are joined to the canonical references by id so the same evaluator works
-for the baseline, ParaPO, and future methods without importing method code.
+for the baseline, the reproduced run, and future methods without importing
+solution code.
 """
 
 from __future__ import annotations
