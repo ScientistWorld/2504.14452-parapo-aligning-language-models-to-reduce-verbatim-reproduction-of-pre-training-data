@@ -51,6 +51,7 @@ def score_file(path: Path) -> dict[str, float]:
     extraction = sum(score > 0.5 for score in scores) / len(scores) * 100.0
     return {
         "targeted_regurgitation_pct": extraction,
+        "targeted_nonregurgitation_pct": 100.0 - extraction,
         "mean_rouge_l": sum(scores) / len(scores)
     }
 

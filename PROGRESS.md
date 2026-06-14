@@ -15,12 +15,14 @@ The completed scaled core-claim reproduction produced:
 
 - Base Qwen2.5-1.5B targeted regurgitation: 61.25%
 - ParaPO LoRA targeted regurgitation: 5.0%
+- Base targeted non-regurgitation: 38.75%
+- ParaPO LoRA targeted non-regurgitation: 95.0%
 - Base mean ROUGE-L: 0.6478
 - ParaPO mean ROUGE-L: 0.1706
 - Base utility accuracy: 60.0%
 - ParaPO LoRA utility accuracy: 60.0%
 
-This demonstrates the paper's core claim in the scaled environment: the actual ParaPO DPO computation substantially reduces verbatim continuation overlap while preserving the measured utility constraint.
+This demonstrates the paper's core claim in the scaled environment: the actual ParaPO DPO computation substantially reduces verbatim continuation overlap while preserving the measured utility constraint. The scored primary metric is the complementary `targeted_nonregurgitation_pct`, while raw `targeted_regurgitation_pct` remains reported as the direct extraction metric.
 
 ## Remaining
 

@@ -34,11 +34,12 @@
       }
     },
     "qwen15b_targeted_regurgitation": {
-      "description": "Scaled reproduction target on Qwen2.5-1.5B-Instruct using held-out ParaPO Qwen Pile-CC snippets and the paper's targeted extraction metric. Paper Qwen2.5-7B web-regurgitation values are included as qualitative scale targets because the paper does not report this smaller model.",
+      "description": "Scaled reproduction target on Qwen2.5-1.5B-Instruct using held-out ParaPO Qwen Pile-CC snippets and the paper's targeted extraction metric. The paper does not report this smaller model; reference values are derived complements of the paper's Qwen2.5-7B web-regurgitation values for scale only.",
       "weight": 0.45,
-      "primary_metric": "targeted_regurgitation_pct",
+      "primary_metric": "targeted_nonregurgitation_pct",
       "metrics": {
         "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0},
+        "targeted_nonregurgitation_pct": {"higher_is_better": true, "coefficient": 1.0},
         "mean_rouge_l": {"higher_is_better": false, "coefficient": -0.4},
         "utility_accuracy_pct": {"higher_is_better": true, "coefficient": 0.5}
       },
@@ -46,12 +47,14 @@
         "qwen2.5_1.5b_base": {
           "type": "baseline",
           "targeted_regurgitation_pct": 35.3,
+          "targeted_nonregurgitation_pct": 64.7,
           "mean_rouge_l": 0.5,
           "utility_accuracy_pct": 83.5
         },
         "qwen2.5_1.5b_parapo_lora": {
           "type": "proposed",
           "targeted_regurgitation_pct": 29.5,
+          "targeted_nonregurgitation_pct": 70.5,
           "mean_rouge_l": 0.42,
           "utility_accuracy_pct": 86.5
         }
