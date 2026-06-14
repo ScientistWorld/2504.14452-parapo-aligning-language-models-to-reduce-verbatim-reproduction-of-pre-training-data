@@ -14,4 +14,4 @@
 - This supports the paper's central claim in the scaled environment: ParaPO reduces verbatim continuation extraction without degrading the measured utility constraint.
 
 ## Stop Justification
-- Not stopped yet. A short confirmation job is queued to refresh job logs with the current evaluator schema.
+- Audited continuation restored the milestone to `core_claim`. The existing GPU runs execute the actual ParaPO DPO computation and current scores regenerate from saved output artifacts.

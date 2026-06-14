@@ -33,7 +33,7 @@ The current milestone is `core_claim`. Higher milestones would require broader r
 
 The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the available budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass. During continuation audit, the evaluator was corrected from ROUGE-L F1 to the paper's reference-normalized LCS extraction metric.
 
-The latest completed job ran successfully and current `python validate.py --compare` passes. A short confirmation job is being submitted so the job logs reflect the current `mean_lcs_overlap` score schema rather than the earlier `mean_rouge_l` label.
+The latest completed job ran successfully and current `python validate.py --compare` passes. Continuation audit regenerated `scoring/scores.json` from the JSONL artifacts and confirmed the numbers are not hardcoded.
 
 ## Deviations from Paper
 
