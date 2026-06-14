@@ -27,8 +27,8 @@
 #   milestone: core_claim
 #   notes: "Reproduced the core claim. Environment packaged."
 
-action: pending
+action: submit
 gpus: 1
-test: false
+test: true
 milestone: none
-notes: ""
+notes: "GPU smoke reproduction: prepare released ParaPO Qwen data, generate base outputs, train LoRA DPO ParaPO for 80 steps, generate tuned outputs, and score targeted regurgitation."
