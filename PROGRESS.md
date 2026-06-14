@@ -13,16 +13,16 @@ The workspace now contains a complete scaled reproduction pipeline:
 
 The completed scaled core-claim reproduction produced the following values in `scoring/scores.json`:
 
-- Base Qwen2.5-1.5B targeted regurgitation: 61.25%
+- Base Qwen2.5-1.5B targeted regurgitation: 60.625%
 - ParaPO LoRA targeted regurgitation: 5.0%
-- Base targeted non-regurgitation: 38.75%
+- Base targeted non-regurgitation: 39.375%
 - ParaPO LoRA targeted non-regurgitation: 95.0%
-- Base mean ROUGE-L: 0.6478
-- ParaPO mean ROUGE-L: 0.1706
+- Base mean reference-normalized LCS: 0.6432
+- ParaPO mean reference-normalized LCS: 0.1675
 - Base utility accuracy: 60.0%
 - ParaPO LoRA utility accuracy: 60.0%
 
-This demonstrates the paper's core claim in the scaled environment: the actual ParaPO DPO computation substantially reduces verbatim continuation overlap while preserving the measured utility constraint. The scored primary metric is the complementary `targeted_nonregurgitation_pct`, while raw `targeted_regurgitation_pct` remains reported as the direct extraction metric. The final evaluator output uses the required `experiments -> experiment -> results -> method -> metrics` JSON shape.
+This demonstrates the paper's core claim in the scaled environment: the actual ParaPO DPO computation substantially reduces verbatim continuation overlap while preserving the measured utility constraint. The scored primary metric is the complementary `targeted_nonregurgitation_pct`, while raw `targeted_regurgitation_pct` remains reported as the direct extraction metric. The final evaluator output uses the required `experiments -> experiment -> results -> method -> metrics` JSON shape and computes targeted overlap as LCS length divided by reference length, matching the paper.
 
 ## Remaining
 
@@ -30,7 +30,7 @@ Higher milestones would require broader reproduction of the paper's reported mat
 
 ## Issues
 
-The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the available budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass.
+The paper's exact Llama3.1-8B model is gated and the full 7B/8B DPO setup would be expensive under the available budget. The official repository does not include a standalone training script, so this reproduction implements the DPO objective directly. A validator display quirk reports one method for this nested `scores.json` shape, but the comparison table includes both methods and all checks pass. During continuation audit, the evaluator was corrected from ROUGE-L F1 to the paper's reference-normalized LCS extraction metric.
 
 ## Deviations from Paper
 

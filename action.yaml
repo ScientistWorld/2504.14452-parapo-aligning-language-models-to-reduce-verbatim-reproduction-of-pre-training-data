@@ -5,4 +5,4 @@ action: done
 gpus: 1
 test: false
 milestone: core_claim
-notes: "Scaled ParaPO reproduction completed: DPO LoRA method reduces targeted regurgitation from 61.25% to 5.0% while preserving the simple utility probe at 60.0%; evaluator and validation pass."
+notes: "Audited and fixed evaluator to use paper's reference-normalized LCS extraction metric. Scaled ParaPO DPO LoRA reduces targeted regurgitation from 60.625% to 5.0% while preserving the simple utility probe at 60.0%; validation passes."

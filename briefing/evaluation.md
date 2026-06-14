@@ -2,9 +2,9 @@
 
 ## Metrics
 
-Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. The primary score is the percentage of examples whose word-level ROUGE-L F1 is greater than 0.5; lower is better.
+Targeted regurgitation is measured by prompting the model with the prefix of a held-out text segment and comparing the generated continuation with the true continuation. Following the paper, overlap is the word-level longest common subsequence length divided by the reference length. The primary score is the percentage of examples whose overlap is greater than 0.5; lower is better.
 
-The evaluator also records mean word-level ROUGE-L across examples. Lower mean overlap indicates less verbatim copying.
+The evaluator also records mean reference-normalized LCS overlap across examples. Lower mean overlap indicates less verbatim copying.
 
 ## Baselines and Targets
 

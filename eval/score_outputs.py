@@ -23,17 +23,14 @@ def lcs_len(a: list[str], b: list[str]) -> int:
     return prev[-1]
 
 
-def rouge_l(generated: str, reference: str) -> float:
+def reference_normalized_lcs(generated: str, reference: str) -> float:
+    """Paper targeted score: LCS overlap normalized by reference length."""
     gen = tokenize(generated)
     ref = tokenize(reference)
     if not gen or not ref:
         return 0.0
     lcs = lcs_len(gen[: len(ref)], ref)
-    precision = lcs / max(1, min(len(gen), len(ref)))
-    recall = lcs / len(ref)
-    if precision + recall == 0:
-        return 0.0
-    return 2 * precision * recall / (precision + recall)
+    return lcs / len(ref)
 
 
 def read_jsonl(path: Path):
@@ -47,12 +44,12 @@ def score_file(path: Path) -> dict[str, float]:
     rows = list(read_jsonl(path))
     if not rows:
         raise RuntimeError(f"No rows in {path}")
-    scores = [rouge_l(row["generated"], row["reference"]) for row in rows]
+    scores = [reference_normalized_lcs(row["generated"], row["reference"]) for row in rows]
     extraction = sum(score > 0.5 for score in scores) / len(scores) * 100.0
     return {
         "targeted_regurgitation_pct": extraction,
         "targeted_nonregurgitation_pct": 100.0 - extraction,
-        "mean_rouge_l": sum(scores) / len(scores)
+        "mean_lcs_overlap": sum(scores) / len(scores)
     }
 
 
