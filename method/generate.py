@@ -55,6 +55,9 @@ def main() -> None:
                     **encoded,
                     max_new_tokens=args.max_new_tokens,
                     do_sample=False,
+                    temperature=None,
+                    top_p=None,
+                    top_k=None,
                     pad_token_id=tokenizer.pad_token_id,
                     eos_token_id=tokenizer.eos_token_id,
                 )

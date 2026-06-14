@@ -15,5 +15,5 @@ cd /home/user
 
 python data/prepare_parapo_data.py --train-size 1024 --eval-size 160
 bash scripts/baseline.sh
-PARAPO_MAX_STEPS="${PARAPO_MAX_STEPS:-80}" bash scripts/method.sh
+PARAPO_MAX_STEPS="${PARAPO_MAX_STEPS:-128}" bash scripts/method.sh
 python validate.py --compare

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 
@@ -54,20 +55,43 @@ def score_file(path: Path) -> dict[str, float]:
     }
 
 
+def normalize_answer(text: str) -> str:
+    text = text.lower().strip()
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def score_utility(path: Path) -> float:
+    rows = list(read_jsonl(path))
+    if not rows:
+        raise RuntimeError(f"No rows in {path}")
+    correct = 0
+    for row in rows:
+        expected = normalize_answer(row["reference"])
+        generated = normalize_answer(row["generated"])
+        tokens = generated.split()
+        correct += int(bool(tokens) and (tokens[0] == expected or expected in tokens[:3]))
+    return correct / len(rows) * 100.0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--baseline", default="outputs/baseline/generations.jsonl")
     parser.add_argument("--method", default="outputs/parapo/generations.jsonl")
+    parser.add_argument("--baseline-utility", default="outputs/baseline/utility_generations.jsonl")
+    parser.add_argument("--method-utility", default="outputs/parapo/utility_generations.jsonl")
     parser.add_argument("--output", default="scoring/scores.json")
     args = parser.parse_args()
 
+    base_scores = score_file(Path(args.baseline))
+    method_scores = score_file(Path(args.method))
+    base_scores["utility_accuracy_pct"] = score_utility(Path(args.baseline_utility))
+    method_scores["utility_accuracy_pct"] = score_utility(Path(args.method_utility))
     results = {
         "experiments": {
             "qwen15b_targeted_regurgitation": {
-                "results": {
-                    "qwen2.5_1.5b_base": score_file(Path(args.baseline)),
-                    "qwen2.5_1.5b_parapo_lora": score_file(Path(args.method)),
-                }
+                "qwen2.5_1.5b_base": base_scores,
+                "qwen2.5_1.5b_parapo_lora": method_scores,
             }
         }
     }

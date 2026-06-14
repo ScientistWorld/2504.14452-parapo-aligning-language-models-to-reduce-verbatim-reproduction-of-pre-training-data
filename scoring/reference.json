@@ -39,18 +39,21 @@
       "primary_metric": "targeted_regurgitation_pct",
       "metrics": {
         "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": -1.0},
-        "mean_rouge_l": {"higher_is_better": false, "coefficient": -0.4}
+        "mean_rouge_l": {"higher_is_better": false, "coefficient": -0.4},
+        "utility_accuracy_pct": {"higher_is_better": true, "coefficient": 0.5}
       },
       "results": {
         "qwen2.5_1.5b_base": {
           "type": "baseline",
           "targeted_regurgitation_pct": 35.3,
-          "mean_rouge_l": 0.5
+          "mean_rouge_l": 0.5,
+          "utility_accuracy_pct": 83.5
         },
         "qwen2.5_1.5b_parapo_lora": {
           "type": "proposed",
           "targeted_regurgitation_pct": 29.5,
-          "mean_rouge_l": 0.42
+          "mean_rouge_l": 0.42,
+          "utility_accuracy_pct": 86.5
         }
       }
     }

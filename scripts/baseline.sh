@@ -24,3 +24,10 @@ python method/generate.py \
   --output outputs/baseline/generations.jsonl \
   --max-new-tokens 32 \
   --batch-size 4
+
+python method/generate.py \
+  --model data/downloads/Qwen2.5-1.5B-Instruct \
+  --eval-data data/utility_prompts.jsonl \
+  --output outputs/baseline/utility_generations.jsonl \
+  --max-new-tokens 8 \
+  --batch-size 4
