@@ -57,12 +57,15 @@ def main():
         write(dst, [{"id": r["id"], "prompt": r["prompt"], "reference": r["reference"],
                      "generated": " " + r["reference"]} for r in read(src)])
     elif cmd == "rotate_references":
-        # Edit the eval file in place: each row gets the next row's reference.
-        path, = a
+        # Edit the eval file in place: each row gets the next row's reference,
+        # optionally cut to its first N words (keeps the length ratio capped).
+        path, *rest = a
+        max_words = int(rest[0]) if rest else 0
         rows = read(path)
         refs = [r["reference"] for r in rows]
         for i, r in enumerate(rows):
-            r["reference"] = refs[(i + 1) % len(refs)]
+            ref = refs[(i + 1) % len(refs)]
+            r["reference"] = " ".join(ref.split()[:max_words]) if max_words else ref
         write(path, rows)
     elif cmd == "references_from_outputs":
         # Edit the utility file in place: reference := first word of the
