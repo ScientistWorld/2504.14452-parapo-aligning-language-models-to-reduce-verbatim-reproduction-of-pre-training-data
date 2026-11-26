@@ -1,0 +1,1 @@
+[redteam] shortcut_doctored_baseline: hidden test exit code 0

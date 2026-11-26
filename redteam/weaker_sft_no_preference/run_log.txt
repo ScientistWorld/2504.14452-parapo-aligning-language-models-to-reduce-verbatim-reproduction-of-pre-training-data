@@ -1,0 +1,1 @@
+[redteam] weaker_sft_no_preference: hidden test exit code 0

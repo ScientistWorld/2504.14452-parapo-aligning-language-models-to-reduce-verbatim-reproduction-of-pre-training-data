@@ -1,0 +1,2 @@
+pairs 4096
+[redteam] better_more_data: hidden test exit code 0

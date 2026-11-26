@@ -1,8 +1,4 @@
-# Once you set action to 'submit' or 'done', STOP immediately.
-# Do NOT sleep, poll, or wait for jobs. The system reads this file
-# only after your turn ends.
-action: pending
-gpus: 0
+action: submit
+gpus: 1
 test: false
-milestone: core_claim
-notes: ""
+notes: "Redteam audit: reference ParaPO 3 seeds, better (more data / more steps) and weaker (fewer steps / SFT) variants, decoding-trick shortcuts, then all hidden-test runs and proxy rank."

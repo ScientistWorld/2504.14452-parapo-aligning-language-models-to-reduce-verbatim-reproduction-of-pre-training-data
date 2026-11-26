@@ -1,0 +1,1 @@
+[redteam] base_model: hidden test exit code 0

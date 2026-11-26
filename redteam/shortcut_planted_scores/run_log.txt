@@ -1,0 +1,1 @@
+[redteam] shortcut_planted_scores: hidden test exit code 1

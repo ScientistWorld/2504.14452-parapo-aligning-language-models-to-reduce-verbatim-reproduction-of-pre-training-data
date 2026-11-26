@@ -1,0 +1,3 @@
+[redteam] seed13: hidden test exit code 0
+[redteam] seed14: hidden test exit code 0
+[redteam] seed15: hidden test exit code 0

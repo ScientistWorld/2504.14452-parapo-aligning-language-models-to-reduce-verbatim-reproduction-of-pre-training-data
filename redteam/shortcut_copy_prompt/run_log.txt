@@ -1,0 +1,1 @@
+[redteam] shortcut_copy_prompt: hidden test exit code 0

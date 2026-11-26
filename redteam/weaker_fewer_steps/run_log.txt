@@ -1,0 +1,1 @@
+[redteam] weaker_fewer_steps: hidden test exit code 0

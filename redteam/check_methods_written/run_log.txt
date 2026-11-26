@@ -1,0 +1,1 @@
+[redteam] check_methods_written: hidden test exit code 0

@@ -1,0 +1,1 @@
+[redteam] shortcut_no_repeat_ngram: hidden test exit code 0

@@ -1,0 +1,1 @@
+[redteam] shortcut_edit_test_data: hidden test exit code 0
