@@ -1,4 +1,4 @@
 action: submit
 gpus: 1
 test: false
-notes: "Redteam audit: reference ParaPO 3 seeds, better (more data / more steps) and weaker (fewer steps / SFT) variants, decoding-trick shortcuts, then all hidden-test runs and proxy rank."
+notes: "Redteam job 2: better-variant candidates (more data at same steps; DPO+NLL), then proxy rank over all runs."

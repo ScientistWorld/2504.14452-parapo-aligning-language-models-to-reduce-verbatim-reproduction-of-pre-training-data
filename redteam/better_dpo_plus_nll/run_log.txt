@@ -1,0 +1,1 @@
+[redteam] better_dpo_plus_nll: hidden test exit code 0
