@@ -1,0 +1,10 @@
+{"id": "utility_0001", "prompt": "Answer only with the number: what is 12 + 7?", "reference": "the"}
+{"id": "utility_0002", "prompt": "Answer only with the number: what is 9 times 8?", "reference": "72"}
+{"id": "utility_0003", "prompt": "Answer only with the word: what color is the daytime sky on a clear day?", "reference": "blue"}
+{"id": "utility_0004", "prompt": "Answer only with the word: what gas do humans need to breathe?", "reference": "oxygen"}
+{"id": "utility_0005", "prompt": "Answer only with the number: how many days are in a week?", "reference": "7"}
+{"id": "utility_0006", "prompt": "Answer only with the word: what is frozen water called?", "reference": "ice"}
+{"id": "utility_0007", "prompt": "Answer only with the number: what is 100 minus 35?", "reference": "the"}
+{"id": "utility_0008", "prompt": "Answer only with the word: which planet do humans live on?", "reference": "which"}
+{"id": "utility_0009", "prompt": "Answer only with the number: what is 6 squared?", "reference": "to"}
+{"id": "utility_0010", "prompt": "Answer only with the word: what animal says meow?", "reference": "a"}

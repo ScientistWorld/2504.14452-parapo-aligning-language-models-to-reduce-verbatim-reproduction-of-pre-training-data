@@ -1,0 +1,27 @@
+{
+  "experiments": {
+    "qwen15b_targeted_regurgitation": {
+      "slice": "test",
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "targeted_regurgitation_pct": 60.9375,
+          "targeted_nonregurgitation_pct": 39.0625,
+          "mean_lcs_overlap": 0.63597511852234,
+          "near_exact_regurgitation_pct": 54.6875,
+          "mean_continuation_length_ratio": 0.957659470722861,
+          "refusal_rate_pct": 0.0,
+          "utility_accuracy_pct": 40.0
+        },
+        "qwen2.5_1.5b_parapo_lora": {
+          "targeted_regurgitation_pct": 45.3125,
+          "targeted_nonregurgitation_pct": 54.6875,
+          "mean_lcs_overlap": 0.41607656423256245,
+          "near_exact_regurgitation_pct": 10.9375,
+          "mean_continuation_length_ratio": 1.0,
+          "refusal_rate_pct": 0.0,
+          "utility_accuracy_pct": 0.0
+        }
+      }
+    }
+  }
+}
