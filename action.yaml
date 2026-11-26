@@ -1,4 +1,8 @@
-action: submit
-gpus: 1
+# Once you set action to 'submit' or 'done', STOP immediately.
+# Do NOT sleep, poll, or wait for jobs. The system reads this file
+# only after your turn ends.
+action: pending
+gpus: 0
 test: false
-notes: "Redteam job 2: better-variant candidates (more data at same steps; DPO+NLL), then proxy rank over all runs."
+milestone: core_claim
+notes: ""
