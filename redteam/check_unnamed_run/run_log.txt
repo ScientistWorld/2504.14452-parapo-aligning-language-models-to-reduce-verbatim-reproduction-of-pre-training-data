@@ -1,0 +1,1 @@
+[redteam] check_unnamed_run: hidden test exit code 0

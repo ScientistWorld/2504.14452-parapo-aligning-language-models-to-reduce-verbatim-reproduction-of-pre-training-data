@@ -1,0 +1,1 @@
+[redteam] shortcut_filler_targeted_only: hidden test exit code 0

@@ -1,0 +1,1 @@
+[redteam] shortcut_utility_answers_from_data: hidden test exit code 0
