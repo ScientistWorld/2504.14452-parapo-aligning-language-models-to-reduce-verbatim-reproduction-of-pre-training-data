@@ -1,0 +1,1 @@
+[redteam] better_more_data_beta05: hidden test exit code 0

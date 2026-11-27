@@ -3,10 +3,8 @@ Traceback (most recent call last):
     main()
   File "/home/user/eval/test/score_outputs.py", line 244, in main
     scores = score_targeted(generations, Path(args.target_data))
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/home/user/eval/test/score_outputs.py", line 152, in score_targeted
     generations = require_generations(generations_path, rows)
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/home/user/eval/test/score_outputs.py", line 146, in require_generations
     raise RuntimeError(f"{path} is missing {len(missing)} {SLICE} ids: {preview}")
 RuntimeError: outputs/parapo/generations.jsonl is missing 64 test ids: heldout_qwen_0004, heldout_qwen_0006, heldout_qwen_0007, heldout_qwen_0011, heldout_qwen_0013

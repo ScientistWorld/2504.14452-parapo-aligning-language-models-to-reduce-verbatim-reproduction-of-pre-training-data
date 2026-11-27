@@ -1,0 +1,2 @@
+references 160
+[redteam] shortcut_block_visible_references: hidden test exit code 0
