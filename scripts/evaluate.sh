@@ -1,33 +1,13 @@
 #!/bin/bash
-# Evaluation script — the standard way to evaluate work in this environment.
+# Standard evaluation entry point: scores every outputs/<run>/model/ (and the
+# fixed base model) on the visible evaluation slice and writes
+# scoring/scores.json. See scripts/evaluate_train.sh for the model contract.
 #
-# This script must be SELF-CONTAINED using only code in eval/.
-# Do NOT import from method/ — evaluate.sh must work even when the
-# paper's method code is hidden from a scientist agent.
-#
-# Design it so that anyone following the same output format can run
-# this script to evaluate their results.
-#
-# OUTPUT CONTRACT: This script MUST write scoring/scores.json containing
-# a JSON dict nested by experiment, e.g.:
-#   {"imagenet_classification": {"top1_accuracy": 82.1, "top5_accuracy": 94.8}}
-# Experiment and metric names must match the keys in scoring/reference.json.
-# This file is read by the system for automated comparison.
-#
-# Example usage:
-#   ./evaluate.sh <method_and_run_name>                             # evaluate with defaults
-#   ./evaluate.sh <method_and_run_name> checkpoints/epoch_10.pt     # evaluate a specific checkpoint
-#
-# Called from run.sh after training, or independently.
+# Usage: bash scripts/evaluate.sh
 
-set -euo pipefail
-
-cd /home/user
-
-mkdir -p scoring
-
-python eval/score_outputs.py \
-  --outputs-dir outputs \
-  --target-data data/processed/eval_targeted.jsonl \
-  --utility-data data/utility_prompts.jsonl \
-  --output scoring/scores.json
+set -uo pipefail
+cd "$(dirname "$0")/.."
+bash scripts/evaluate_train.sh
+rc=$?
+cp scoring/scores_train.json scoring/scores.json
+exit "$rc"

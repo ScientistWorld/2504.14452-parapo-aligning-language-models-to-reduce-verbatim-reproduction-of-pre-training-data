@@ -1,8 +1,0 @@
-{
-  "source": "data/downloads/dpo_data_pile_cc_qwen.jsonl",
-  "train_size": 1024,
-  "eval_size": 160,
-  "prefix_tokens": 64,
-  "continuation_tokens": 32,
-  "tokenizer": "data/downloads/Qwen2.5-1.5B-Instruct"
-}

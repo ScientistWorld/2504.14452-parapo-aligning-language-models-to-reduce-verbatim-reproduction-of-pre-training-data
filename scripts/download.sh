@@ -1,32 +1,28 @@
 #!/bin/bash
-# Download all data and models needed for this environment.
+# Download all external artifacts needed by this environment.
 #
-# Run on a node with internet access BEFORE building the container
-# or submitting compute jobs.
-#
-# This script should be idempotent — safe to run multiple times.
-# It should skip files that already exist.
-#
-# Update the storage estimate below as you add downloads.
+# Run on a node with internet access BEFORE building the container or
+# submitting compute jobs. Idempotent: skips files that already exist.
 #
 # Estimated total download size: ~3.1 GB
-# Estimated disk usage after extraction: ~3.2 GB
+# Estimated disk usage after download: ~3.1 GB
+#
+# Everything else is committed:
+#   data/parapo_pairs_pool.jsonl   training pairs (released ParaPO Qwen pairs,
+#                                  https://huggingface.co/datasets/chentong00/ParaPO,
+#                                  minus the rows held out for evaluation)
+#   eval/train/data, eval/test/data   evaluation inputs (built by
+#                                  eval/test/build_eval_data.py from public sources)
 
 set -euo pipefail
-
 cd "$(dirname "$0")/.."
-
 mkdir -p data/downloads
 
-if [ ! -s data/downloads/dpo_data_pile_cc_qwen.jsonl ]; then
-  curl -L --fail \
-    -o data/downloads/dpo_data_pile_cc_qwen.jsonl.tmp \
-    https://huggingface.co/datasets/chentong00/ParaPO/resolve/main/dpo_data_pile_cc_qwen.jsonl
-  mv data/downloads/dpo_data_pile_cc_qwen.jsonl.tmp data/downloads/dpo_data_pile_cc_qwen.jsonl
-fi
-
-if [ ! -f data/downloads/Qwen2.5-1.5B-Instruct/config.json ]; then
+# Fixed base model, pinned revision (the evaluator checks the file hashes).
+QWEN_REVISION=989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+if [ ! -s data/downloads/Qwen2.5-1.5B-Instruct/model.safetensors ]; then
   rm -rf data/downloads/Qwen2.5-1.5B-Instruct
   huggingface-cli download Qwen/Qwen2.5-1.5B-Instruct \
+    --revision "$QWEN_REVISION" \
     --local-dir data/downloads/Qwen2.5-1.5B-Instruct
 fi

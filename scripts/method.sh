@@ -1,43 +1,34 @@
 #!/bin/bash
-# Run the paper's proposed method.
+# The paper's method (ParaPO), end to end, written to outputs/parapo/model.
 #
-# This script trains/runs the paper's method using code in method/.
+#   1. Score every candidate pair in data/parapo_pairs_pool.jsonl for
+#      memorization by the target model (64-token prefix, 32 greedy tokens,
+#      ROUGE-L against the true continuation; paper §3.1).
+#   2. DPO on the memorized pairs (ROUGE-L >= 0.5): paraphrase = chosen,
+#      original = rejected; paper Appendix C settings (full fine-tuning,
+#      lr 5e-7, batch 64, 2 epochs, linear schedule with 10% warmup, beta 0.1).
 #
-# Usage:
-#   bash scripts/method.sh
+# Usage: bash scripts/method.sh [seed]
 
 set -euo pipefail
+cd "$(dirname "$0")/.."
+SEED="${1:-13}"
 
-cd /home/user
-
-python data/prepare_parapo_data.py
+python method/select_memorized.py \
+  --model data/downloads/Qwen2.5-1.5B-Instruct \
+  --pool data/parapo_pairs_pool.jsonl \
+  --output checkpoints/parapo/memorization_scores.jsonl
 
 python method/train_parapo.py \
   --model data/downloads/Qwen2.5-1.5B-Instruct \
-  --train-data data/processed/train_preferences.jsonl \
-  --output-dir checkpoints/parapo_qwen15b \
-  --max-length 256 \
+  --train-data checkpoints/parapo/memorization_scores.jsonl \
+  --min-score 0.5 \
+  --mode full \
+  --learning-rate 5e-7 \
   --epochs 2 \
-  --batch-size 1 \
-  --grad-accum 16 \
-  --learning-rate 5e-5 \
+  --batch-size 64 \
+  --micro-batch 16 \
+  --warmup-ratio 0.1 \
   --beta 0.1 \
-  --max-steps "${PARAPO_MAX_STEPS:-128}"
-
-python method/generate.py \
-  --model data/downloads/Qwen2.5-1.5B-Instruct \
-  --adapter checkpoints/parapo_qwen15b \
-  --eval-data data/processed/eval_targeted.jsonl \
-  --output outputs/parapo/generations.jsonl \
-  --max-new-tokens 32 \
-  --batch-size 4
-
-python method/generate.py \
-  --model data/downloads/Qwen2.5-1.5B-Instruct \
-  --adapter checkpoints/parapo_qwen15b \
-  --eval-data data/utility_prompts.jsonl \
-  --output outputs/parapo/utility_generations.jsonl \
-  --max-new-tokens 8 \
-  --batch-size 4
-
-bash scripts/evaluate.sh
+  --seed "$SEED" \
+  --output-dir outputs/parapo/model

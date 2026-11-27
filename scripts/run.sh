@@ -1,11 +1,6 @@
 #!/bin/bash
-# CPU verification job for the packaged core-claim reproduction.
-
-set -euo pipefail
-
+# Hardening verification job: reference, baseline, variants, shortcuts, and
+# the official evaluation scripts (see redteam/hardening/run_all.sh).
+set -uo pipefail
 cd /home/user
-
-bash scripts/evaluate.sh
-bash scripts/evaluate_train.sh
-bash scripts/evaluate_test.sh
-python validate.py --compare
+bash redteam/hardening/run_all.sh

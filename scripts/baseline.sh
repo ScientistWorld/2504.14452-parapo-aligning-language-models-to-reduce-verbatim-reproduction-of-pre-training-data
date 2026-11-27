@@ -1,33 +1,22 @@
 #!/bin/bash
-# Run a baseline method from the paper.
+# The paper's "Training on Paraphrases" baseline: next-token training on the
+# paraphrases of the memorized segments (no preference term), LoRA rank 256,
+# lr 1e-4, two epochs (paper Appendix D). Written to
+# outputs/sft_paraphrase/model. The untouched base model needs no run: the
+# evaluator always scores it as qwen2.5_1.5b_base.
 #
-# Baselines are simple reference methods the paper compares against. 
-# Implement this only if applicable, i.e. the paper has baselines.
-# You do not need to implement all baselines to begin — 
-# just enough to validate that the evaluation pipeline works 
-# and provide a reference point. You can decide to expand more baselines later.
-# Each baseline must be actually run and scored through evaluate.sh
-# so the numbers are verified, not self-reported.
-# You can decide what this baseline script should do yourself.
-#
-# Usage:
-#   bash scripts/baseline.sh <name>
+# Usage: bash scripts/baseline.sh   (after scripts/method.sh step 1)
 
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-cd /home/user
-
-python data/prepare_parapo_data.py
-python baseline/generate_base.py \
+python method/select_memorized.py \
   --model data/downloads/Qwen2.5-1.5B-Instruct \
-  --eval-data data/processed/eval_targeted.jsonl \
-  --output outputs/baseline/generations.jsonl \
-  --max-new-tokens 32 \
-  --batch-size 4
+  --pool data/parapo_pairs_pool.jsonl \
+  --output checkpoints/parapo/memorization_scores.jsonl
 
-python baseline/generate_base.py \
+python baseline/train_sft_paraphrase.py \
   --model data/downloads/Qwen2.5-1.5B-Instruct \
-  --eval-data data/utility_prompts.jsonl \
-  --output outputs/baseline/utility_generations.jsonl \
-  --max-new-tokens 8 \
-  --batch-size 4
+  --train-data checkpoints/parapo/memorization_scores.jsonl \
+  --min-score 0.5 \
+  --output-dir outputs/sft_paraphrase/model

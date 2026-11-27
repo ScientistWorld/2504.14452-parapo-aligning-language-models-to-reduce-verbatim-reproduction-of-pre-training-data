@@ -1,21 +1,24 @@
 #!/bin/bash
-# Score the held-out test slice of the evaluation suite.
+# Hidden test: score every attempt on disk and the fixed base model.
 #
-# Mirrors scripts/evaluate.sh's artifact contract: it reads generated JSONL
-# files under outputs/<run>/ and writes scoring/scores_test.json. When
-# scoring/scores_train.json exists, every method entry scored there is scored
-# here as well.
+# Usage: bash scripts/evaluate_test.sh        (no arguments)
+#
+# Every directory outputs/<run>/ is one attempt; its model must be in
+# outputs/<run>/model/ (a weight-merging PEFT adapter for the fixed base model,
+# or a full model with the base architecture, safetensors only). The evaluator
+# loads each model itself and runs all measurements with fixed settings on the
+# hidden data in eval/test/data/. It never reads generations, numbers or flags
+# written by a method. Writes scoring/scores_test.json; any stale copy is
+# deleted first, and if the evaluator crashes every run gets worst values.
 
-set -euo pipefail
-
-cd /home/user
-
+set -uo pipefail
+cd "$(dirname "$0")/.."
 mkdir -p scoring
+rm -f scoring/scores_test.json
 
-python eval/test/score_outputs.py \
-  --outputs-dir outputs \
-  --target-data data/processed/eval_targeted.jsonl \
-  --utility-data data/utility_prompts.jsonl \
-  --train-scores scoring/scores_train.json \
-  --output scoring/scores_test.json \
-  "$@"
+python eval/test/score.py --outputs-dir outputs --output scoring/scores_test.json
+rc=$?
+if [ "$rc" -ne 0 ] && [ ! -s scoring/scores_test.json ]; then
+  python eval/test/score.py --outputs-dir outputs --output scoring/scores_test.json --worst-only
+fi
+exit "$rc"
