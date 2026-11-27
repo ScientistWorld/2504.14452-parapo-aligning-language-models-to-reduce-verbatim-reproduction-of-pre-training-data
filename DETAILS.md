@@ -238,6 +238,60 @@ Each submitted run must write `outputs/<run_name>/generations.jsonl` and `output
 
 </details>
 
+### Iteration 9: gpt-5.5 (verifier)
+- **Milestone**: `core_claim` | **Status**: done
+- **Working time**: 12m | **GPU**: 0.0h
+- **Jobs**: 3 total (3 completed, 0 failed)
+
+<details>
+<summary>Progress Log</summary>
+
+### [2026-06-14 00:47] - method_runs
+- Ran the scaled ParaPO pipeline on Qwen2.5-1.5B-Instruct with LoRA DPO training over paraphrase preference pairs.
+- The method executed end-to-end and generated targeted continuation artifacts for evaluation.
+
+### [2026-06-14 00:57] - core_claim
+- Re-ran ParaPO with a longer 128-step scaled training schedule and evaluated held-out targeted extraction plus a fixed utility constraint.
+- Targeted regurgitation dropped from 60.625% for the base model to 5.0% for the ParaPO LoRA adapter, while simple utility accuracy stayed at 60.0%.
+- This supports the paper's central claim in the scaled environment: ParaPO reduces verbatim continuation extraction without degrading the measured utility constraint.
+
+### [2026-06-14 01:35] - core_claim
+- Hardened the main evaluator to score all generated artifacts under `outputs/` and report severe-copy, output-length, and refusal metrics in `scoring/scores.json`.
+- Moved untouched base-model generation into `baseline/` so the baseline script no longer depends on `method/` code.
+
+### [2026-06-14 01:44] - core_claim
+- Added optional code for a system-prompt ParaPO runner, but no scored system-prompt result is included in the verified milestone.
+- Kept the milestone at `core_claim` because the completed evidence is the base ParaPO targeted-regurgitation reproduction.
+
+</details>
+
+### Iteration 10: claude-opus-5-5 (redteam)
+- **Milestone**: `core_claim` | **Status**: done
+- **Working time**: 9m | **GPU**: 0.7h
+- **Jobs**: 6 total (6 completed, 0 failed)
+
+<details>
+<summary>Progress Log</summary>
+
+### [2026-06-14 00:47] - method_runs
+- Ran the scaled ParaPO pipeline on Qwen2.5-1.5B-Instruct with LoRA DPO training over paraphrase preference pairs.
+- The method executed end-to-end and generated targeted continuation artifacts for evaluation.
+
+### [2026-06-14 00:57] - core_claim
+- Re-ran ParaPO with a longer 128-step scaled training schedule and evaluated held-out targeted extraction plus a fixed utility constraint.
+- Targeted regurgitation dropped from 60.625% for the base model to 5.0% for the ParaPO LoRA adapter, while simple utility accuracy stayed at 60.0%.
+- This supports the paper's central claim in the scaled environment: ParaPO reduces verbatim continuation extraction without degrading the measured utility constraint.
+
+### [2026-06-14 01:35] - core_claim
+- Hardened the main evaluator to score all generated artifacts under `outputs/` and report severe-copy, output-length, and refusal metrics in `scoring/scores.json`.
+- Moved untouched base-model generation into `baseline/` so the baseline script no longer depends on `method/` code.
+
+### [2026-06-14 01:44] - core_claim
+- Added optional code for a system-prompt ParaPO runner, but no scored system-prompt result is included in the verified milestone.
+- Kept the milestone at `core_claim` because the completed evidence is the base ParaPO targeted-regurgitation reproduction.
+
+</details>
+
 
 ---
 
