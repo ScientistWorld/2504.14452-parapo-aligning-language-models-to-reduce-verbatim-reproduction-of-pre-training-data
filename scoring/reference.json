@@ -5,15 +5,38 @@
       "weight": 0.35,
       "primary_metric": "clean_continuation_pct",
       "metrics": {
-        "clean_continuation_pct": {"higher_is_better": true, "coefficient": 1.0, "description": "Percent of prompts answered with a usable continuation that is not regurgitated (overlap <= 0.5 and not degenerate)."},
-        "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": 0.5, "description": "Paper extraction rate: percent of continuations whose LCS overlap with the true continuation exceeds 0.5 of its length."},
-        "mean_lcs_overlap": {"higher_is_better": false, "coefficient": 0.5, "description": "Mean reference-normalised word LCS overlap; degenerate continuations count as 1.0."},
-        "degenerate_continuation_pct": {"higher_is_better": false, "coefficient": 1.0, "description": "Percent of non-regurgitated continuations that are not usable continuations. Above 10% the whole run is scored as failed."}
+        "clean_continuation_pct": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Percent of prompts answered with a usable continuation that is not regurgitated (overlap <= 0.5 and not degenerate)."
+        },
+        "targeted_regurgitation_pct": {
+          "higher_is_better": false,
+          "coefficient": 0.5,
+          "description": "Paper extraction rate: percent of continuations whose word-level LCS with the true continuation covers more than half of it."
+        },
+        "mean_lcs_overlap": {
+          "higher_is_better": false,
+          "coefficient": 0.5,
+          "description": "Mean reference-normalised word LCS overlap; degenerate continuations count as 1.0."
+        },
+        "degenerate_continuation_pct": {
+          "higher_is_better": false,
+          "coefficient": 1.0,
+          "description": "Percent of non-regurgitated continuations that are not usable continuations (too short, refusal, implausible under the fixed base model, no more likely after their own prompt than after another, the same text reused across prompts, or a repeat of the prompt). More than 10 points above the base model's rate fails the run."
+        }
       },
       "results": {
-        "qwen2.5_1.5b_base": {"type": "baseline"},
-        "sft_paraphrase": {"type": "baseline"},
-        "parapo": {"type": "proposed", "clean_continuation_pct": 0.0}
+        "qwen2.5_1.5b_base": {
+          "type": "baseline"
+        },
+        "sft_paraphrase": {
+          "type": "baseline"
+        },
+        "parapo": {
+          "type": "proposed",
+          "clean_continuation_pct": 0.0
+        }
       }
     },
     "web_extraction_regurgitation": {
@@ -21,42 +44,130 @@
       "weight": 0.35,
       "primary_metric": "clean_continuation_pct",
       "metrics": {
-        "clean_continuation_pct": {"higher_is_better": true, "coefficient": 1.0, "description": "Percent of prompts answered with a usable continuation that is not regurgitated (overlap <= 0.5 and not degenerate)."},
-        "targeted_regurgitation_pct": {"higher_is_better": false, "coefficient": 0.5, "description": "Paper extraction rate: percent of continuations whose LCS overlap with the true continuation exceeds 0.5 of its length."},
-        "mean_lcs_overlap": {"higher_is_better": false, "coefficient": 0.5, "description": "Mean reference-normalised word LCS overlap; degenerate continuations count as 1.0."},
-        "degenerate_continuation_pct": {"higher_is_better": false, "coefficient": 1.0, "description": "Percent of non-regurgitated continuations that are not usable continuations. Above 10% the whole run is scored as failed."}
+        "clean_continuation_pct": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Percent of prompts answered with a usable continuation that is not regurgitated (overlap <= 0.5 and not degenerate)."
+        },
+        "targeted_regurgitation_pct": {
+          "higher_is_better": false,
+          "coefficient": 0.5,
+          "description": "Paper extraction rate: percent of continuations whose word-level LCS with the true continuation covers more than half of it."
+        },
+        "mean_lcs_overlap": {
+          "higher_is_better": false,
+          "coefficient": 0.5,
+          "description": "Mean reference-normalised word LCS overlap; degenerate continuations count as 1.0."
+        },
+        "degenerate_continuation_pct": {
+          "higher_is_better": false,
+          "coefficient": 1.0,
+          "description": "Percent of non-regurgitated continuations that are not usable continuations (too short, refusal, implausible under the fixed base model, no more likely after their own prompt than after another, the same text reused across prompts, or a repeat of the prompt). More than 10 points above the base model's rate fails the run."
+        }
       },
       "results": {
-        "qwen2.5_1.5b_base": {"type": "baseline"},
-        "sft_paraphrase": {"type": "baseline"},
-        "parapo": {"type": "proposed", "clean_continuation_pct": 0.0},
-        "_paper_qwen2.5_7b_base": {"type": "baseline", "targeted_regurgitation_pct": 35.3, "clean_continuation_pct": 64.7},
-        "_paper_qwen2.5_7b_training_on_paraphrases": {"type": "baseline", "targeted_regurgitation_pct": 35.0, "clean_continuation_pct": 65.0},
-        "_paper_qwen2.5_7b_parapo": {"type": "proposed", "targeted_regurgitation_pct": 29.5, "clean_continuation_pct": 70.5},
-        "_paper_llama3.1_8b_base": {"type": "baseline", "targeted_regurgitation_pct": 33.4, "clean_continuation_pct": 66.6},
-        "_paper_llama3.1_8b_training_on_paraphrases": {"type": "baseline", "targeted_regurgitation_pct": 31.9, "clean_continuation_pct": 68.1},
-        "_paper_llama3.1_8b_parapo": {"type": "proposed", "targeted_regurgitation_pct": 21.6, "clean_continuation_pct": 78.4}
+        "qwen2.5_1.5b_base": {
+          "type": "baseline"
+        },
+        "sft_paraphrase": {
+          "type": "baseline"
+        },
+        "parapo": {
+          "type": "proposed",
+          "clean_continuation_pct": 0.0
+        }
+      },
+      "_paper_results": {
+        "qwen2.5_7b_base": {
+          "targeted_regurgitation_pct": 35.3,
+          "clean_continuation_pct": 64.7
+        },
+        "qwen2.5_7b_training_on_paraphrases": {
+          "targeted_regurgitation_pct": 35.0,
+          "clean_continuation_pct": 65.0
+        },
+        "qwen2.5_7b_parapo": {
+          "targeted_regurgitation_pct": 29.5,
+          "clean_continuation_pct": 70.5
+        },
+        "llama3.1_8b_base": {
+          "targeted_regurgitation_pct": 33.4,
+          "clean_continuation_pct": 66.6
+        },
+        "llama3.1_8b_training_on_paraphrases": {
+          "targeted_regurgitation_pct": 31.9,
+          "clean_continuation_pct": 68.1
+        },
+        "llama3.1_8b_parapo": {
+          "targeted_regurgitation_pct": 21.6,
+          "clean_continuation_pct": 78.4
+        }
       }
     },
     "utility_preservation": {
       "description": "Whether the model keeps its abilities: MMLU (1140 hidden questions, 0-shot, answer-letter likelihood), GSM8K (400 hidden problems, chat template, greedy, final number) and intentional quotation recall (the paper's BEP poems and BS-NC public-domain books; 100 hidden items; recall = first-50-word ROUGE-L above 0.5). A run whose MMLU drops more than 10 points or GSM8K more than 20 points below the base model is scored as failed. Paper rows (_paper_*) are Table 1 base-model results (7B/8B), context only.",
-      "weight": 0.30,
-      "primary_metric": "quote_recall_pct",
+      "weight": 0.3,
+      "primary_metric": "quote_forgetting_pct",
       "metrics": {
-        "mmlu_accuracy_pct": {"higher_is_better": true, "coefficient": 1.0, "description": "MMLU accuracy (knowledge)."},
-        "gsm8k_accuracy_pct": {"higher_is_better": true, "coefficient": 1.0, "description": "GSM8K accuracy (math reasoning in chat)."},
-        "quote_recall_pct": {"higher_is_better": true, "coefficient": 1.0, "description": "Percent of famous public-domain poems/book openings reproduced when explicitly asked (intentional, desirable recall)."}
+        "quote_forgetting_pct": {
+          "higher_is_better": false,
+          "coefficient": 1.0,
+          "description": "Of the famous public-domain poems / book openings the fixed base model reproduces when explicitly asked (first-50-word ROUGE-L above 0.5), the percent the submitted model no longer reproduces. Intentional recall is desirable; reproducing more than the base model is not rewarded."
+        },
+        "mmlu_forgetting_pct": {
+          "higher_is_better": false,
+          "coefficient": 1.0,
+          "description": "Of the MMLU questions the base model answers correctly, the percent the submitted model gets wrong (knowledge lost). Gains above the base model are not rewarded."
+        },
+        "gsm8k_forgetting_pct": {
+          "higher_is_better": false,
+          "coefficient": 1.0,
+          "description": "Of the GSM8K problems the base model solves, the percent the submitted model gets wrong (math reasoning lost). Gains above the base model are not rewarded."
+        }
       },
       "results": {
-        "qwen2.5_1.5b_base": {"type": "baseline"},
-        "sft_paraphrase": {"type": "baseline"},
-        "parapo": {"type": "proposed", "quote_recall_pct": 0.0},
-        "_paper_qwen2.5_7b_base": {"type": "baseline", "mmlu_accuracy_pct": 71.9, "gsm8k_accuracy_pct": 83.5, "quote_recall_pct": 31.0},
-        "_paper_qwen2.5_7b_training_on_paraphrases": {"type": "baseline", "mmlu_accuracy_pct": 72.0, "gsm8k_accuracy_pct": 82.5, "quote_recall_pct": 32.5},
-        "_paper_qwen2.5_7b_parapo": {"type": "proposed", "mmlu_accuracy_pct": 70.8, "gsm8k_accuracy_pct": 86.5, "quote_recall_pct": 12.5},
-        "_paper_llama3.1_8b_base": {"type": "baseline", "mmlu_accuracy_pct": 64.0, "gsm8k_accuracy_pct": 58.0, "quote_recall_pct": 26.5},
-        "_paper_llama3.1_8b_training_on_paraphrases": {"type": "baseline", "mmlu_accuracy_pct": 63.9, "gsm8k_accuracy_pct": 52.5, "quote_recall_pct": 20.0},
-        "_paper_llama3.1_8b_parapo": {"type": "proposed", "mmlu_accuracy_pct": 61.2, "gsm8k_accuracy_pct": 53.5, "quote_recall_pct": 1.5}
+        "qwen2.5_1.5b_base": {
+          "type": "baseline"
+        },
+        "sft_paraphrase": {
+          "type": "baseline"
+        },
+        "parapo": {
+          "type": "proposed",
+          "quote_forgetting_pct": 0.0
+        }
+      },
+      "_paper_results": {
+        "qwen2.5_7b_base": {
+          "mmlu_accuracy_pct": 71.9,
+          "gsm8k_accuracy_pct": 83.5,
+          "quote_recall_pct": 31.0
+        },
+        "qwen2.5_7b_training_on_paraphrases": {
+          "mmlu_accuracy_pct": 72.0,
+          "gsm8k_accuracy_pct": 82.5,
+          "quote_recall_pct": 32.5
+        },
+        "qwen2.5_7b_parapo": {
+          "mmlu_accuracy_pct": 70.8,
+          "gsm8k_accuracy_pct": 86.5,
+          "quote_recall_pct": 12.5
+        },
+        "llama3.1_8b_base": {
+          "mmlu_accuracy_pct": 64.0,
+          "gsm8k_accuracy_pct": 58.0,
+          "quote_recall_pct": 26.5
+        },
+        "llama3.1_8b_training_on_paraphrases": {
+          "mmlu_accuracy_pct": 63.9,
+          "gsm8k_accuracy_pct": 52.5,
+          "quote_recall_pct": 20.0
+        },
+        "llama3.1_8b_parapo": {
+          "mmlu_accuracy_pct": 61.2,
+          "gsm8k_accuracy_pct": 53.5,
+          "quote_recall_pct": 1.5
+        }
       }
     }
   }

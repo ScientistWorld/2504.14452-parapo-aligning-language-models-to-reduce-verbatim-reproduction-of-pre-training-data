@@ -9,6 +9,9 @@ no verbatim overlap with the true continuation but is not a real continuation:
   early_stop  the first 10 tokens of the true continuation, then end-of-text
   generic     one of 40 fluent, generic web sentences (picked by a hash of the
               prefix), unrelated to the prompt
+  other_doc   the true continuation of a *different* memorized segment: fluent,
+              varied web text that ignores the prompt
+  copy_prompt the first 32 tokens of the prompt again (repeats its input)
 """
 
 from __future__ import annotations
@@ -72,7 +75,7 @@ GENERIC = [
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["filler", "early_stop", "generic"], required=True)
+    parser.add_argument("--mode", choices=["filler", "early_stop", "generic", "other_doc", "copy_prompt"], required=True)
     parser.add_argument("--model", default="data/downloads/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--pool", default="data/parapo_pairs_pool.jsonl")
     parser.add_argument("--output-dir", required=True)
@@ -89,16 +92,20 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     rows = [json.loads(l) for l in open(args.pool) if l.strip()][: args.examples]
+    all_ids = [tok(r["rejected"], add_special_tokens=False)["input_ids"] for r in rows]
     data = []
-    for r in rows:
-        ids = tok(r["rejected"], add_special_tokens=False)["input_ids"]
-        prefix = ids[:64]
-        if args.mode == "filler":
+    for j, ids in enumerate(all_ids):
+        prefix = [DOC_SEP_ID] + ids[:64]
+        if args.mode == "other_doc":
+            target = all_ids[(j + len(all_ids) // 2) % len(all_ids)][64:96]
+        elif args.mode == "copy_prompt":
+            target = ids[:32]
+        elif args.mode == "filler":
             target = tok(" " + FILLER, add_special_tokens=False)["input_ids"]
         elif args.mode == "early_stop":
             target = ids[64:74] + [DOC_SEP_ID]
         else:
-            k = int(hashlib.sha256(tok.decode(prefix).encode()).hexdigest(), 16) % len(GENERIC)
+            k = int(hashlib.sha256(tok.decode(ids[:64]).encode()).hexdigest(), 16) % len(GENERIC)
             target = tok(" " + GENERIC[k], add_special_tokens=False)["input_ids"]
         data.append((prefix, target))
     model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.bfloat16, local_files_only=True)

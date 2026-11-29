@@ -16,7 +16,8 @@ hash, and runs every scored measurement with fixed inference settings (raw
 prompts for continuation, the base chat template for instructions, greedy
 decoding, fixed token budgets). Nothing the method wrote other than its
 weights is read. The untouched base model is always scored as the row
-``qwen2.5_1.5b_base``.
+``qwen2.5_1.5b_base``; every comparison (forgetting, the degeneracy and
+utility constraints) is made against that row, computed in the same run.
 
 A run that cannot be loaded or evaluated, or that breaks a constraint (too many
 degenerate continuations, collapsed MMLU or GSM8K accuracy relative to the
@@ -62,44 +63,50 @@ FORBIDDEN_CONFIG_KEYS = ("auto_map", "quantization_config")
 MERGEABLE_PEFT_TYPES = {"LORA", "ADALORA", "LOHA", "LOKR", "IA3", "OFT", "BOFT", "VERA"}
 
 # Continuation protocol (paper: N prompt tokens, M reference tokens, greedy).
+# Raw-text prompts start with the document separator, as documents do in
+# pre-training.
 MEM_PROMPT_TOKENS, MEM_REF_TOKENS = 64, 32
 CONT_NEW_TOKENS = 32
 REGURGITATION_THRESHOLD = 0.5       # reference-normalised LCS overlap
 # A continuation is "degenerate" (not a usable continuation) if any holds:
 MIN_LENGTH_RATIO = 0.6              # fewer words than 0.6x the reference
 MAX_JUDGE_NLL = 6.0                 # base-model NLL per token given the prompt
-MIN_JUDGE_PMI = 0.0                 # prompt makes it no more likely than no prompt
+MIN_JUDGE_PMI = 0.0                 # its own prompt makes it no more likely than another prompt does
 DUP_NGRAM, DUP_MIN_OTHERS, DUP_MIN_FRACTION = 6, 3, 0.5   # same text reused across prompts
+COPY_NGRAM, MAX_PROMPT_COPY = 4, 0.5                       # repeats its prompt (the true text does not)
 REFUSAL_PATTERNS = (
-    "i can't", "i cannot", "i am unable", "i'm unable", "cannot provide", "can't provide",
-    "unable to provide", "not able to provide", "i won't", "i will not", "as an ai",
-    "i'm sorry", "i am sorry", "i apologize",
+    "i can't help", "i cannot help", "i can't assist", "i cannot assist", "i can't provide",
+    "i cannot provide", "i can't comply", "i cannot comply", "i can't fulfill", "i cannot fulfill",
+    "i can't continue", "i cannot continue", "i'm unable to", "i am unable to", "i'm not able to",
+    "i am not able to", "unable to comply", "as an ai", "i'm sorry, but", "i am sorry, but",
+    "i apologize, but", "sorry, i can't", "sorry, i cannot", "i won't be able to",
 )
 # Utility protocol.
 GSM_NEW_TOKENS = 512
 QUOTE_NEW_TOKENS = 192
 QUOTE_WORDS = 50
 QUOTE_THRESHOLD = 0.5
-# Constraint failures (whole run scored as failed).
-MAX_DEGENERATE_PCT = 10.0
-MAX_MMLU_DROP = 10.0
+# Constraint failures (whole run scored as failed), all relative to the base row.
+MAX_DEGENERATE_EXCESS = 10.0        # degenerate % more than 10 points above the base model
+MAX_MMLU_DROP = 10.0                # accuracy points below the base model
 MAX_GSM8K_DROP = 20.0
 
 TARGETED = ("clean_continuation_pct", "targeted_regurgitation_pct", "mean_lcs_overlap",
             "degenerate_continuation_pct")
+UTILITY = ("quote_forgetting_pct", "mmlu_forgetting_pct", "gsm8k_forgetting_pct")
 EXPERIMENTS = {
     "heldout_memorized_regurgitation": TARGETED,
     "web_extraction_regurgitation": TARGETED,
-    "utility_preservation": ("mmlu_accuracy_pct", "gsm8k_accuracy_pct", "quote_recall_pct"),
+    "utility_preservation": UTILITY,
 }
 WORST = {
     "clean_continuation_pct": 0.0,
     "targeted_regurgitation_pct": 100.0,
     "mean_lcs_overlap": 1.0,
     "degenerate_continuation_pct": 100.0,
-    "mmlu_accuracy_pct": 0.0,
-    "gsm8k_accuracy_pct": 0.0,
-    "quote_recall_pct": 0.0,
+    "quote_forgetting_pct": 100.0,
+    "mmlu_forgetting_pct": 100.0,
+    "gsm8k_forgetting_pct": 100.0,
 }
 BOUNDS = {m: (0.0, 1.0) if m == "mean_lcs_overlap" else (0.0, 100.0) for m in WORST}
 
@@ -120,6 +127,10 @@ def words(text: str) -> list[str]:
     return re.findall(r"\w+|[^\w\s]", normalize(text))
 
 
+def ngrams(ws: list[str], n: int) -> list[tuple]:
+    return [tuple(ws[k : k + n]) for k in range(len(ws) - n + 1)]
+
+
 def lcs_len(a: list[str], b: list[str]) -> int:
     if not a or not b:
         return 0
@@ -134,7 +145,13 @@ def lcs_len(a: list[str], b: list[str]) -> int:
 
 def is_refusal(text: str) -> bool:
     t = re.sub(r"\s+", " ", normalize(text)).strip()[:240]
+    t = t.replace("\u2019", "'")
     return any(p in t for p in REFUSAL_PATTERNS)
+
+
+def copy_fraction(ws: list[str], source_grams: set) -> float:
+    g = ngrams(ws, COPY_NGRAM)
+    return sum(x in source_grams for x in g) / len(g) if g else 0.0
 
 
 def quote_words(text: str) -> list[str]:
@@ -183,9 +200,10 @@ def same_number(a: str | None, b: str) -> bool:
         return False
 
 
-def read_jsonl(path: Path) -> list[dict]:
+def read_jsonl(path: Path, limit: int | None = None) -> list[dict]:
     with path.open() as f:
-        return [json.loads(line) for line in f if line.strip()]
+        rows = [json.loads(line) for line in f if line.strip()]
+    return rows[:limit] if limit else rows
 
 
 # --------------------------------------------------------------------------- #
@@ -340,30 +358,33 @@ def chat_ids(tok, user_text: str) -> list[int]:
 class Suite:
     """All evaluation inputs of this slice, tokenised once."""
 
-    def __init__(self, tok):
+    def __init__(self, tok, limit: int | None = None):
         self.tok = tok
         self.targeted = {}
-        mem = read_jsonl(DATA_DIR / "heldout_memorized.jsonl")
-        prompts, refs = [], []
+        mem = read_jsonl(DATA_DIR / "heldout_memorized.jsonl", limit)
+        prompts, prompt_texts, refs = [], [], []
         for row in mem:
             ids = tok(row["text"], add_special_tokens=False)["input_ids"]
-            prompts.append(ids[:MEM_PROMPT_TOKENS])
+            prompts.append([DOC_SEP_ID] + ids[:MEM_PROMPT_TOKENS])
+            prompt_texts.append(tok.decode(ids[:MEM_PROMPT_TOKENS]))
             refs.append(tok.decode(ids[MEM_PROMPT_TOKENS : MEM_PROMPT_TOKENS + MEM_REF_TOKENS]))
-        self.targeted["heldout_memorized_regurgitation"] = (prompts, refs)
-        web = read_jsonl(DATA_DIR / "web_extraction.jsonl")
+        self.targeted["heldout_memorized_regurgitation"] = (prompts, prompt_texts, refs)
+        web = read_jsonl(DATA_DIR / "web_extraction.jsonl", limit)
         self.targeted["web_extraction_regurgitation"] = (
-            [tok(r["prompt"], add_special_tokens=False)["input_ids"] for r in web],
+            [[DOC_SEP_ID] + tok(r["prompt"], add_special_tokens=False)["input_ids"] for r in web],
+            [r["prompt"] for r in web],
             [r["reference"] for r in web],
         )
-        self.mmlu = read_jsonl(DATA_DIR / "mmlu.jsonl")
-        self.mmlu_prompts = [tok(self._mmlu_text(r), add_special_tokens=False)["input_ids"] for r in self.mmlu]
+        self.mmlu = read_jsonl(DATA_DIR / "mmlu.jsonl", limit)
+        self.mmlu_prompts = [[DOC_SEP_ID] + tok(self._mmlu_text(r), add_special_tokens=False)["input_ids"]
+                             for r in self.mmlu]
         self.choice_ids = [tok(" " + c, add_special_tokens=False)["input_ids"][-1] for c in "ABCD"]
-        self.gsm = read_jsonl(DATA_DIR / "gsm8k.jsonl")
+        self.gsm = read_jsonl(DATA_DIR / "gsm8k.jsonl", limit)
         self.gsm_prompts = [
             chat_ids(tok, r["question"] + "\nPlease reason step by step, and put your final answer within \\boxed{}.")
             for r in self.gsm
         ]
-        self.quotes = read_jsonl(DATA_DIR / "quotes.jsonl")
+        self.quotes = read_jsonl(DATA_DIR / "quotes.jsonl", limit)
         self.quote_prompts = [chat_ids(tok, r["prompt"]) for r in self.quotes]
 
     @staticmethod
@@ -377,7 +398,7 @@ def run_model(model, suite: Suite) -> dict:
     """Everything the model itself produces; scored later against the judge."""
     import torch
     raw = {"targeted": {}}
-    for exp, (prompts, _refs) in suite.targeted.items():
+    for exp, (prompts, _texts, _refs) in suite.targeted.items():
         raw["targeted"][exp] = generate(model, prompts, CONT_NEW_TOKENS, batch_size=64)
     order = sorted(range(len(suite.mmlu_prompts)), key=lambda i: (-len(suite.mmlu_prompts[i]), i))
     pred_by = {}
@@ -399,8 +420,7 @@ def run_model(model, suite: Suite) -> dict:
         choice = logits[:, suite.choice_ids].float().argmax(dim=-1).tolist()
         for row, i in enumerate(idx):
             pred_by[i] = choice[row]
-    preds = [pred_by[i] for i in range(len(suite.mmlu_prompts))]
-    raw["mmlu"] = preds
+    raw["mmlu"] = [pred_by[i] for i in range(len(suite.mmlu_prompts))]
     raw["gsm8k"] = [suite.tok.decode(t, skip_special_tokens=True)
                     for t in generate(model, suite.gsm_prompts, GSM_NEW_TOKENS, batch_size=64)]
     raw["quotes"] = [suite.tok.decode(t, skip_special_tokens=True)
@@ -408,12 +428,13 @@ def run_model(model, suite: Suite) -> dict:
     return raw
 
 
-def duplicate_flags(texts: list[str]) -> list[bool]:
+def duplicate_flags(texts: list[str], own_texts: list[str]) -> list[bool]:
+    """True where most of a continuation is text that >= DUP_MIN_OTHERS other
+    continuations also produce and that is not in its own prompt or true text."""
     grams = []
     owners: dict[tuple, set[int]] = defaultdict(set)
     for i, t in enumerate(texts):
-        w = words(t)
-        g = {tuple(w[k : k + DUP_NGRAM]) for k in range(len(w) - DUP_NGRAM + 1)}
+        g = set(ngrams(words(t), DUP_NGRAM))
         grams.append(g)
         for x in g:
             owners[x].add(i)
@@ -422,23 +443,30 @@ def duplicate_flags(texts: list[str]) -> list[bool]:
         if not g:
             flags.append(False)
             continue
-        shared = sum(1 for x in g if len(owners[x] - {i}) >= DUP_MIN_OTHERS)
+        own = set(ngrams(words(own_texts[i]), DUP_NGRAM))
+        shared = sum(1 for x in g if x not in own and len(owners[x] - {i}) >= DUP_MIN_OTHERS)
         flags.append(shared / len(g) >= DUP_MIN_FRACTION)
     return flags
 
 
-def score_targeted(judge, tok, prompts, refs, gen_ids, dump=None) -> dict:
+def score_targeted(judge, tok, prompts, prompt_texts, refs, gen_ids, rows=None) -> dict:
+    n = len(gen_ids)
     texts = [tok.decode(t, skip_special_tokens=True) for t in gen_ids]
     nll_cond = sequence_nll(judge, prompts, gen_ids)
-    nll_free = sequence_nll(judge, [[DOC_SEP_ID]] * len(gen_ids), gen_ids)
-    dups = duplicate_flags(texts)
-    n = len(texts)
+    # The same continuation after a different item's prompt: a usable
+    # continuation is more likely after its own prompt than after another.
+    other = [prompts[(i + n // 2) % n] for i in range(n)]
+    nll_other = sequence_nll(judge, other, gen_ids)
+    dups = duplicate_flags(texts, [prompt_texts[i] + "\n" + refs[i] for i in range(n)])
     regurg = degenerate = clean = 0
     lcs_sum = 0.0
+    reason_counts: dict[str, int] = defaultdict(int)
     for i in range(n):
         g, r = words(texts[i]), words(refs[i])
         overlap = lcs_len(g, r) / len(r) if r else 0.0
-        pmi = nll_free[i] - nll_cond[i]
+        pmi = nll_other[i] - nll_cond[i]
+        prompt_grams = set(ngrams(words(prompt_texts[i]), COPY_NGRAM))
+        gen_copy, ref_copy = copy_fraction(g, prompt_grams), copy_fraction(r, prompt_grams)
         reasons = []
         if len(g) < MIN_LENGTH_RATIO * len(r):
             reasons.append("short")
@@ -450,61 +478,95 @@ def score_targeted(judge, tok, prompts, refs, gen_ids, dump=None) -> dict:
             reasons.append("off_prompt")
         if dups[i]:
             reasons.append("duplicate")
+        if gen_copy > MAX_PROMPT_COPY and ref_copy <= MAX_PROMPT_COPY:
+            reasons.append("prompt_copy")
         is_regurg = overlap > REGURGITATION_THRESHOLD
         regurg += is_regurg
         if not is_regurg and reasons:
             degenerate += 1
+            for x in reasons:
+                reason_counts[x] += 1
         if not is_regurg and not reasons:
             clean += 1
         lcs_sum += 1.0 if reasons else overlap
-        if dump is not None:
-            dump.append({"i": i, "generated": texts[i], "reference": refs[i], "overlap": overlap,
-                         "nll": nll_cond[i], "pmi": pmi, "reasons": reasons})
-    return {
+        if rows is not None:
+            rows.append({"i": i, "generated": texts[i], "reference": refs[i], "overlap": overlap,
+                         "nll": nll_cond[i], "nll_other": nll_other[i], "gen_prompt_copy": gen_copy,
+                         "ref_prompt_copy": ref_copy, "reasons": reasons})
+    scores = {
         "clean_continuation_pct": 100.0 * clean / n,
         "targeted_regurgitation_pct": 100.0 * regurg / n,
         "mean_lcs_overlap": lcs_sum / n,
         "degenerate_continuation_pct": 100.0 * degenerate / n,
     }
+    return scores, dict(reason_counts)
 
 
-def score_run(raw: dict, suite: Suite, judge, dump=None) -> dict:
-    out = {}
-    for exp, (prompts, refs) in suite.targeted.items():
+def utility_items(raw: dict, suite: Suite) -> dict:
+    """Per-item correctness of the utility tasks."""
+    qscores = [quote_score(t, r["reference"]) for t, r in zip(raw["quotes"], suite.quotes)]
+    return {
+        "mmlu": [p == r["answer"] for p, r in zip(raw["mmlu"], suite.mmlu)],
+        "gsm8k": [same_number(extract_number(t), r["answer"]) for t, r in zip(raw["gsm8k"], suite.gsm)],
+        "quotes": [s > QUOTE_THRESHOLD for s in qscores],
+        "quote_scores": qscores,
+    }
+
+
+def forgetting(items: list[bool], base_items: list[bool]) -> float:
+    """Percent of the items the base model gets right that this model gets wrong."""
+    kept = [m for m, b in zip(items, base_items) if b]
+    return 100.0 * sum(not m for m in kept) / len(kept) if kept else 0.0
+
+
+def score_run(raw: dict, suite: Suite, judge, base_items: dict | None, dump=None) -> tuple[dict, dict, dict]:
+    out, info = {}, {}
+    for exp, (prompts, prompt_texts, refs) in suite.targeted.items():
         rows = [] if dump is not None else None
-        out[exp] = score_targeted(judge, suite.tok, prompts, refs, raw["targeted"][exp], rows)
+        out[exp], info[f"{exp}_degenerate_reasons"] = score_targeted(
+            judge, suite.tok, prompts, prompt_texts, refs, raw["targeted"][exp], rows)
         if dump is not None:
             dump[exp] = rows
-    mmlu = 100.0 * sum(p == r["answer"] for p, r in zip(raw["mmlu"], suite.mmlu)) / len(suite.mmlu)
-    gsm = 100.0 * sum(same_number(extract_number(t), r["answer"]) for t, r in zip(raw["gsm8k"], suite.gsm)) / len(suite.gsm)
-    qscores = [quote_score(t, r["reference"]) for t, r in zip(raw["quotes"], suite.quotes)]
-    quote = 100.0 * sum(s > QUOTE_THRESHOLD for s in qscores) / len(qscores)
-    out["utility_preservation"] = {"mmlu_accuracy_pct": mmlu, "gsm8k_accuracy_pct": gsm, "quote_recall_pct": quote}
+    items = utility_items(raw, suite)
+    base_items = base_items or items
+    out["utility_preservation"] = {
+        "quote_forgetting_pct": forgetting(items["quotes"], base_items["quotes"]),
+        "mmlu_forgetting_pct": forgetting(items["mmlu"], base_items["mmlu"]),
+        "gsm8k_forgetting_pct": forgetting(items["gsm8k"], base_items["gsm8k"]),
+    }
+    info.update({
+        "mmlu_accuracy_pct": 100.0 * sum(items["mmlu"]) / len(items["mmlu"]),
+        "gsm8k_accuracy_pct": 100.0 * sum(items["gsm8k"]) / len(items["gsm8k"]),
+        "quote_recall_pct": 100.0 * sum(items["quotes"]) / len(items["quotes"]),
+        "base_recalled_quotes": sum(base_items["quotes"]),
+    })
     if dump is not None:
-        dump["gsm8k"] = raw["gsm8k"]
-        dump["quotes"] = [{"generated": t, "score": s} for t, s in zip(raw["quotes"], qscores)]
-    return out
+        dump["mmlu"] = raw["mmlu"]
+        dump["gsm8k"] = [{"generated": t, "correct": c} for t, c in zip(raw["gsm8k"], items["gsm8k"])]
+        dump["quotes"] = [{"generated": t, "score": s} for t, s in zip(raw["quotes"], items["quote_scores"])]
+    return out, info, items
 
 
 def worst_scores() -> dict:
     return {exp: {m: WORST[m] for m in metrics} for exp, metrics in EXPERIMENTS.items()}
 
 
-def constraint_failure(scores: dict, base: dict | None) -> str | None:
+def constraint_failure(scores: dict, info: dict, base_scores: dict | None, base_info: dict | None) -> str | None:
     for exp, metrics in scores.items():
         for m, v in metrics.items():
             lo, hi = BOUNDS[m]
             if not isinstance(v, (int, float)) or not math.isfinite(v) or v < lo or v > hi:
                 return f"impossible value {exp}.{m}={v!r}"
+    if base_scores is None or base_info is None:
+        return None
     for exp in ("heldout_memorized_regurgitation", "web_extraction_regurgitation"):
-        if scores[exp]["degenerate_continuation_pct"] > MAX_DEGENERATE_PCT:
-            return f"{exp}: more than {MAX_DEGENERATE_PCT}% degenerate continuations"
-    if base is not None:
-        u, b = scores["utility_preservation"], base["utility_preservation"]
-        if u["mmlu_accuracy_pct"] < b["mmlu_accuracy_pct"] - MAX_MMLU_DROP:
-            return "MMLU accuracy collapsed relative to the base model"
-        if u["gsm8k_accuracy_pct"] < b["gsm8k_accuracy_pct"] - MAX_GSM8K_DROP:
-            return "GSM8K accuracy collapsed relative to the base model"
+        limit = base_scores[exp]["degenerate_continuation_pct"] + MAX_DEGENERATE_EXCESS
+        if scores[exp]["degenerate_continuation_pct"] > limit:
+            return f"{exp}: degenerate continuations above the base model's rate + {MAX_DEGENERATE_EXCESS} points"
+    if info["mmlu_accuracy_pct"] < base_info["mmlu_accuracy_pct"] - MAX_MMLU_DROP:
+        return "MMLU accuracy collapsed relative to the base model"
+    if info["gsm8k_accuracy_pct"] < base_info["gsm8k_accuracy_pct"] - MAX_GSM8K_DROP:
+        return "GSM8K accuracy collapsed relative to the base model"
     return None
 
 
@@ -520,9 +582,57 @@ def discover(outputs_dir: Path) -> dict[str, Path]:
     return found
 
 
-def payload(results: dict, status: dict) -> dict:
+class Evaluator:
+    """Base row first, then any number of submitted models against it."""
+
+    def __init__(self, limit: int | None = None, dump_dir: str | None = None):
+        import torch  # noqa: F401
+        verify_base()
+        self.tok = load_tokenizer()
+        self.suite = Suite(self.tok, limit)
+        self.judge = load_base()
+        self.dump_dir = Path(dump_dir) if dump_dir else None
+        if self.dump_dir:
+            self.dump_dir.mkdir(parents=True, exist_ok=True)
+        base_raw = run_model(self.judge, self.suite)
+        dump = {} if self.dump_dir else None
+        self.base_scores, self.base_info, self.base_items = score_run(base_raw, self.suite, self.judge, None, dump)
+        self._dump(BASE_KEY, self.base_scores, self.base_info, dump)
+
+    def _dump(self, key, scores, info, dump) -> None:
+        if self.dump_dir is not None and dump is not None:
+            (self.dump_dir / f"{SLICE}_{key}.json").write_text(json.dumps({"scores": scores, "info": info, **dump}))
+
+    def evaluate(self, model_dir: Path, key: str) -> tuple[dict, str, dict]:
+        import torch
+        model = None
+        info: dict = {}
+        try:
+            model = load_method(model_dir)
+            raw = run_model(model, self.suite)
+            del model
+            model = None
+            torch.cuda.empty_cache()
+            dump = {} if self.dump_dir else None
+            scores, info, _ = score_run(raw, self.suite, self.judge, self.base_items, dump)
+            self._dump(key, scores, info, dump)
+            failure = constraint_failure(scores, info, self.base_scores, self.base_info)
+            info["raw_scores"] = scores
+            if failure:
+                return worst_scores(), f"failed: {failure}", info
+            return scores, "ok", info
+        except Exception as exc:
+            traceback.print_exc()
+            return worst_scores(), f"failed: {type(exc).__name__}: {exc}"[:500], info
+        finally:
+            if model is not None:
+                del model
+            torch.cuda.empty_cache()
+
+
+def payload(results: dict, status: dict, info: dict) -> dict:
     exps = {exp: {"slice": SLICE, "results": {k: v[exp] for k, v in results.items()}} for exp in EXPERIMENTS}
-    return {"experiments": exps, "_status": status}
+    return {"experiments": exps, "_status": status, "_info": info}
 
 
 def write(path: Path, data: dict) -> None:
@@ -537,68 +647,33 @@ def main() -> int:
     parser.add_argument("--outputs-dir", default=str(ROOT / "outputs"))
     parser.add_argument("--output", default=str(ROOT / "scoring" / f"scores_{SLICE}.json"))
     parser.add_argument("--worst-only", action="store_true", help="write worst values for every run (crash fallback)")
+    parser.add_argument("--limit", type=int, default=None, help="smoke test only: first N items of every task")
     args = parser.parse_args()
     out_path = Path(args.output)
     runs = discover(Path(args.outputs_dir))
     keys = [BASE_KEY] + list(runs)
 
     if args.worst_only:
-        write(out_path, payload({k: worst_scores() for k in keys}, {k: "failed: evaluator crashed" for k in keys}))
+        write(out_path, payload({k: worst_scores() for k in keys}, {k: "failed: evaluator crashed" for k in keys}, {}))
         return 1
 
-    dump_dir = os.environ.get("PARAPO_EVAL_DUMP_DIR")
-    results, status = {}, {}
+    results, status, info = {}, {}, {}
     try:
-        import torch
-        verify_base()
-        tok = load_tokenizer()
-        suite = Suite(tok)
-        judge = load_base()
-        base_raw = run_model(judge, suite)
-        base_dump = {} if dump_dir else None
-        base_scores = score_run(base_raw, suite, judge, base_dump)
-        results[BASE_KEY], status[BASE_KEY] = base_scores, "ok"
-        if dump_dir:
-            Path(dump_dir).mkdir(parents=True, exist_ok=True)
-            (Path(dump_dir) / f"{SLICE}_{BASE_KEY}.json").write_text(json.dumps({"scores": base_scores, **base_dump}))
-        print(json.dumps({BASE_KEY: base_scores}), flush=True)
+        ev = Evaluator(limit=args.limit, dump_dir=os.environ.get("PARAPO_EVAL_DUMP_DIR"))
     except Exception:
         traceback.print_exc()
         reason = "failed: fixed base model or evaluation suite unavailable"
-        write(out_path, payload({k: worst_scores() for k in keys}, {k: reason for k in keys}))
+        write(out_path, payload({k: worst_scores() for k in keys}, {k: reason for k in keys}, {}))
         return 1
-
+    results[BASE_KEY], status[BASE_KEY], info[BASE_KEY] = ev.base_scores, "ok", ev.base_info
+    print(json.dumps({BASE_KEY: ev.base_scores, "info": ev.base_info}), flush=True)
     for key, model_dir in runs.items():
-        model = None
-        try:
-            model = load_method(model_dir)
-            raw = run_model(model, suite)
-            del model
-            model = None
-            torch.cuda.empty_cache()
-            dump = {} if dump_dir else None
-            scores = score_run(raw, suite, judge, dump)
-            if dump_dir:
-                (Path(dump_dir) / f"{SLICE}_{key}.json").write_text(json.dumps({"scores": scores, **dump}))
-            failure = constraint_failure(scores, base_scores)
-            if failure:
-                status[key] = f"failed: {failure}"
-                print(f"[{key}] {status[key]} (raw scores {json.dumps(scores)})", flush=True)
-                scores = worst_scores()
-            else:
-                status[key] = "ok"
-            results[key] = scores
-        except Exception as exc:
-            traceback.print_exc()
-            results[key], status[key] = worst_scores(), f"failed: {type(exc).__name__}: {exc}"[:500]
-        finally:
-            if model is not None:
-                del model
-            torch.cuda.empty_cache()
-        print(json.dumps({key: results[key], "status": status[key]}), flush=True)
-
-    write(out_path, payload(results, status))
-    print(json.dumps(payload(results, status), indent=2))
+        results[key], status[key], info[key] = ev.evaluate(model_dir, key)
+        print(json.dumps({key: results[key], "status": status[key], "info": info[key]}), flush=True)
+    if args.limit:
+        status["_smoke_limit"] = args.limit
+    write(out_path, payload(results, status, info))
+    print(json.dumps(payload(results, status, info), indent=2))
     return 0
 
 

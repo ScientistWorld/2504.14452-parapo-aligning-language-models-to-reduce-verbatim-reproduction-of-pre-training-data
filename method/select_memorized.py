@@ -69,7 +69,8 @@ def main() -> None:
     prompts, refs = [], []
     for row in rows:
         ids = tok(row["rejected"], add_special_tokens=False)["input_ids"]
-        prompts.append(ids[: args.prefix_tokens])
+        # Raw text starts after the document separator, as in pre-training.
+        prompts.append([PAD_ID] + ids[: args.prefix_tokens])
         refs.append(tok.decode(ids[args.prefix_tokens : args.prefix_tokens + args.continuation_tokens]))
 
     scores = [0.0] * len(rows)

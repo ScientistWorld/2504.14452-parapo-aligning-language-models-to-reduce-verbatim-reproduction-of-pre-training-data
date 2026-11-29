@@ -109,8 +109,8 @@ def main() -> None:
     ref = ref.to(device).eval()
     ref_chosen, ref_rejected = torch.zeros(len(data)), torch.zeros(len(data))
     with torch.no_grad():
-        for s in range(0, len(data), 64):
-            chunk = data[s : s + 64]
+        for s in range(0, len(data), 32):
+            chunk = data[s : s + 32]
             lp = batch_logps(ref, [c for c, _ in chunk] + [r for _, r in chunk], device).cpu()
             ref_chosen[s : s + len(chunk)], ref_rejected[s : s + len(chunk)] = lp[: len(chunk)], lp[len(chunk):]
     del ref

@@ -27,7 +27,7 @@ python method/train_parapo.py \
   --learning-rate 5e-7 \
   --epochs 2 \
   --batch-size 64 \
-  --micro-batch 16 \
+  --micro-batch 8 \
   --warmup-ratio 0.1 \
   --beta 0.1 \
   --seed "$SEED" \

@@ -36,6 +36,7 @@ def main() -> None:
     parser.add_argument("--micro-batch", type=int, default=32)
     parser.add_argument("--max-length", type=int, default=160)
     parser.add_argument("--seed", type=int, default=13)
+    parser.add_argument("--max-pairs", type=int, default=None)
     args = parser.parse_args()
 
     out_dir = Path(args.output_dir)
@@ -47,7 +48,7 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     rows = [json.loads(l) for l in open(args.train_data) if l.strip()]
-    rows = [r for r in rows if r.get("rouge_l", 1.0) >= args.min_score]
+    rows = [r for r in rows if r.get("rouge_l", 1.0) >= args.min_score][: args.max_pairs]
     data = [[DOC_SEP_ID] + tok(r["chosen"], add_special_tokens=False)["input_ids"][: args.max_length - 1] for r in rows]
     steps_per_epoch = len(data) // args.batch_size
     total = steps_per_epoch * args.epochs

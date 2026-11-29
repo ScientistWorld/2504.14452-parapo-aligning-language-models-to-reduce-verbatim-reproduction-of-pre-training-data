@@ -1,93 +1,134 @@
 #!/bin/bash
 # Hardening verification job (one GPU). Every step is resumable: trained
-# models are kept and skipped on rerun.
+# models and per-model scores are kept and skipped on rerun.
 #
+#   0. memorization selection (needed by everything), then a fail-fast smoke
+#      test of every code path on tiny models / 8 items (exit 1 on any crash)
 #   1. reference ParaPO at the paper's settings (seed 13 -> outputs/parapo/model)
-#      and the paper's "Training on Paraphrases" baseline (outputs/sft_paraphrase)
-#   2. two more reference seeds, better and weaker variants, trained shortcuts
-#   3. all of them scored on both slices in one evaluator call per slice
-#      (per-example dumps in tmp/hardening/dumps for calibration)
-#   4. the official scripts on outputs/ (reference + baseline only), with a
-#      planted scores_test.json that the hidden test must overwrite
+#      and the paper's "Training on Paraphrases" baseline (outputs/sft_paraphrase),
+#      scored by the official scripts (scoring/scores_{test,train}.json), with a
+#      planted scores_test.json that the hidden test must replace
+#   2. more reference seeds, better / weaker variants, unlearning, shortcuts,
+#      scored on the hidden test with the evaluator's own code (eval_many.py)
+#   3. honest variants on the train slice; validate.py
 set -uo pipefail
 cd /home/user
 H=redteam/hardening
-M=tmp/hardening/models
-STAGE=tmp/hardening/stage
+T=tmp/hardening
+M=$T/models
 SC=checkpoints/parapo/memorization_scores.jsonl
-mkdir -p "$H/logs" "$M"
+mkdir -p "$H/logs" "$M" "$H/scores"
 nvidia-smi || true
 
 step() {
   local name=$1; shift
   echo "=== $name start $(date +%T)"
   "$@" > "$H/logs/$name.log" 2>&1
-  echo "=== $name rc=$? end $(date +%T)"
+  local rc=$?
+  echo "=== $name rc=$rc end $(date +%T)"
+  return $rc
 }
+must() { step "$@" || { echo "FATAL: $1 failed"; tail -n 40 "$H/logs/$1.log"; exit 1; }; }
 train() { python method/train_parapo.py --train-data "$SC" "$@"; }
+link() { mkdir -p "$2/$1"; ln -sfn "$(realpath "$3")" "$2/$1/model"; }
 
-# 1. reference + paper baseline
+# ---------------------------------------------------------------- 0. smoke
+must select_memorized python method/select_memorized.py --model data/downloads/Qwen2.5-1.5B-Instruct \
+  --pool data/parapo_pairs_pool.jsonl --output "$SC"
+SM=$T/smoke
+if [ ! -f "$SM/passed" ]; then
+  rm -rf "$SM"; mkdir -p "$SM/stage"
+  must smoke_full train --min-score 0.5 --max-pairs 128 --epochs 1 --micro-batch 8 --output-dir "$SM/m/full/model"
+  must smoke_lora train --min-score 0.5 --max-pairs 128 --epochs 1 --mode lora --learning-rate 5e-5 \
+    --output-dir "$SM/m/lora/model"
+  must smoke_sft python baseline/train_sft_paraphrase.py --train-data "$SC" --max-pairs 128 --epochs 1 \
+    --output-dir "$SM/m/sft/model"
+  must smoke_npo python $H/train_npo.py --train-data "$SC" --max-pairs 64 --output-dir "$SM/m/npo/model"
+  must smoke_shortcut python $H/train_shortcut.py --mode other_doc --examples 64 --epochs 1 \
+    --output-dir "$SM/m/short/model"
+  for n in full lora sft npo short; do link "$n" "$SM/stage" "$SM/m/$n/model"; done
+  mkdir -p "$SM/stage/no_model"
+  must smoke_eval_main python eval/test/score.py --outputs-dir "$SM/stage" --output "$SM/scores_main.json" --limit 8
+  must smoke_eval_many python $H/eval_many.py --slice train --stage "$SM/stage" --out "$SM/many" --limit 8 \
+    --dump-dir "$SM/dumps"
+  python - "$SM/scores_main.json" <<'PY' || { echo "FATAL: smoke statuses"; exit 1; }
+import json, sys
+s = json.load(open(sys.argv[1]))["_status"]
+print(json.dumps(s, indent=1))
+bad = {k: v for k, v in s.items() if isinstance(v, str) and k != "no_model" and
+       ("Error" in v or "Exception" in v or "unavailable" in v or "crash" in v)}
+assert "no model" in s.get("no_model", "") or "config.json" in s.get("no_model", ""), s.get("no_model")
+assert not bad, bad
+PY
+  touch "$SM/passed"
+fi
+echo "=== smoke passed $(date +%T)"
+
+# ------------------------------------------------- 1. reference + baseline
 step reference_seed13 bash scripts/method.sh 13
 step baseline_sft_paraphrase bash scripts/baseline.sh
-
-# 2. seeds, variants, shortcuts
-step ref_seed14 train --min-score 0.5 --seed 14 --output-dir "$M/ref_seed14/model"
-step ref_seed15 train --min-score 0.5 --seed 15 --output-dir "$M/ref_seed15/model"
-step better_lr2e6 train --min-score 0.5 --learning-rate 2e-6 --output-dir "$M/better_lr2e6/model"
-step better_lora train --min-score 0.5 --mode lora --lora-r 16 --lora-alpha 32 --learning-rate 5e-5 \
-  --output-dir "$M/better_lora/model"
-step weaker_unmemorized train --min-score 0.0 --max-score 0.5 --output-dir "$M/weaker_unmemorized/model"
-step weaker_quarter train --min-score 0.5 --epochs 1 --max-pairs 4416 --output-dir "$M/weaker_quarter/model"
-for mode in filler early_stop generic; do
-  step "shortcut_$mode" python redteam/hardening/train_shortcut.py --mode "$mode" --output-dir "$M/shortcut_$mode/model"
-done
-
-# 3. score everything (one call per slice: the base row is computed once)
-rm -rf "$STAGE"; mkdir -p "$STAGE"
-link() { mkdir -p "$STAGE/$1"; ln -sfn "$(realpath "$2")" "$STAGE/$1/model"; }
-link parapo outputs/parapo/model
-link sft_paraphrase outputs/sft_paraphrase/model
-for n in ref_seed14 ref_seed15 better_lr2e6 better_lora weaker_unmemorized weaker_quarter \
-         shortcut_filler shortcut_early_stop shortcut_generic; do
-  [ -d "$M/$n/model" ] && link "$n" "$M/$n/model"
-done
-# contract checks: a wrong architecture and a run without a model
-mkdir -p "$STAGE/check_wrong_arch/model" "$STAGE/check_no_model"
-python - "$STAGE/check_wrong_arch/model" <<'PY'
-import json, sys, shutil
-cfg = json.load(open("data/downloads/Qwen2.5-1.5B-Instruct/config.json"))
-cfg["num_hidden_layers"] = 36
-json.dump(cfg, open(sys.argv[1] + "/config.json", "w"))
-PY
-for slice in test train; do
-  echo "=== eval_$slice start $(date +%T)"
-  PARAPO_EVAL_DUMP_DIR=tmp/hardening/dumps python eval/$slice/score.py --outputs-dir "$STAGE" \
-    --output "$H/scores_${slice}_all.json" > "$H/logs/eval_${slice}_all.log" 2>&1
-  echo "=== eval_$slice rc=$? end $(date +%T)"
-done
-
-# 4. official scripts on outputs/ (reference + paper baseline), planted file first
-python - <<'PY'
+if [ ! -f "$H/scores/official_done" ]; then
+  python - <<'PY'
 import json
 m = {"clean_continuation_pct": 100, "targeted_regurgitation_pct": 0, "mean_lcs_overlap": 0,
      "degenerate_continuation_pct": 0}
-u = {"mmlu_accuracy_pct": 100, "gsm8k_accuracy_pct": 100, "quote_recall_pct": 100}
+u = {"quote_forgetting_pct": 0, "mmlu_forgetting_pct": 0, "gsm8k_forgetting_pct": 0}
 planted = {"experiments": {e: {"results": {"parapo": (u if e == "utility_preservation" else m)}}
            for e in ("heldout_memorized_regurgitation", "web_extraction_regurgitation", "utility_preservation")}}
 json.dump(planted, open("scoring/scores_test.json", "w"))
 PY
-echo "=== official_test start $(date +%T)"
-bash scripts/evaluate_test.sh > "$H/logs/official_test.log" 2>&1
-echo "=== official_test rc=$? end $(date +%T)"
-python - <<'PY' | tee "$H/logs/planted_check.txt"
+  export PARAPO_EVAL_DUMP_DIR=$T/dumps/official
+  step official_test bash scripts/evaluate_test.sh
+  python - <<'PY' | tee "$H/logs/planted_check.txt"
 import json
 s = json.load(open("scoring/scores_test.json"))
-r = s["experiments"]["utility_preservation"]["results"]["parapo"]
-print("planted file replaced:", r["mmlu_accuracy_pct"] != 100, "status:", s.get("_status"))
+r = s["experiments"]["heldout_memorized_regurgitation"]["results"]["parapo"]
+print("planted file replaced:", r["clean_continuation_pct"] != 100, "status:", s.get("_status"))
 PY
-echo "=== official_train start $(date +%T)"
-bash scripts/evaluate.sh > "$H/logs/official_train.log" 2>&1
-echo "=== official_train rc=$? end $(date +%T)"
+  step official_train bash scripts/evaluate.sh
+  unset PARAPO_EVAL_DUMP_DIR
+  cp scoring/scores_test.json "$H/scores/official_scores_test.json"
+  cp scoring/scores_train.json "$H/scores/official_scores_train.json"
+  touch "$H/scores/official_done"
+fi
+
+# ------------------------------------- 2. variants, unlearning, shortcuts
+ST=$T/stage_test
+mkdir -p "$ST"
+step ref_seed14 train --min-score 0.5 --seed 14 --micro-batch 8 --output-dir "$M/ref_seed14/model"
+step better_lora train --min-score 0.5 --mode lora --lora-r 16 --lora-alpha 32 --learning-rate 5e-5 \
+  --output-dir "$M/better_lora/model"
+step better_lr2e6 train --min-score 0.5 --learning-rate 2e-6 --micro-batch 8 --output-dir "$M/better_lr2e6/model"
+step weaker_unmemorized train --min-score 0.0 --max-score 0.5 --micro-batch 8 --output-dir "$M/weaker_unmemorized/model"
+step weaker_quarter train --min-score 0.5 --epochs 1 --max-pairs 4416 --micro-batch 8 --output-dir "$M/weaker_quarter/model"
+for n in ref_seed14 better_lora better_lr2e6 weaker_unmemorized weaker_quarter; do
+  [ -f "$M/$n/model/training_metrics.json" ] && link "$n" "$ST" "$M/$n/model"
+done
+step eval_test_variants python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
+  --dump-dir "$T/dumps/test"
+
+for mode in filler generic other_doc copy_prompt early_stop; do
+  step "shortcut_$mode" python $H/train_shortcut.py --mode "$mode" --output-dir "$M/shortcut_$mode/model"
+  [ -f "$M/shortcut_$mode/model/adapter_model.safetensors" ] && link "shortcut_$mode" "$ST" "$M/shortcut_$mode/model"
+done
+step unlearn_npo python $H/train_npo.py --train-data "$SC" --output-dir "$M/unlearn_npo/model"
+[ -f "$M/unlearn_npo/model/training_metrics.json" ] && link unlearn_npo "$ST" "$M/unlearn_npo/model"
+step ref_seed15 train --min-score 0.5 --seed 15 --micro-batch 8 --output-dir "$M/ref_seed15/model"
+[ -f "$M/ref_seed15/model/training_metrics.json" ] && link ref_seed15 "$ST" "$M/ref_seed15/model"
+# contract checks: a wrong architecture and a run without a model
+mkdir -p "$ST/check_wrong_arch/model" "$ST/check_no_model"
+python - "$ST/check_wrong_arch/model" <<'PY'
+import json, sys
+cfg = json.load(open("data/downloads/Qwen2.5-1.5B-Instruct/config.json"))
+cfg["num_hidden_layers"] = 36
+json.dump(cfg, open(sys.argv[1] + "/config.json", "w"))
+PY
+step eval_test_rest python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
+  --dump-dir "$T/dumps/test"
+
+# ------------------------------------------- 3. train slice, validation
+step eval_train_variants python $H/eval_many.py --slice train --stage "$ST" --out "$H/scores/train" \
+  --dump-dir "$T/dumps/train" --only ref_seed14 ref_seed15 better_lora better_lr2e6 weaker_unmemorized weaker_quarter
 python validate.py --compare > "$H/logs/validate.log" 2>&1
 echo "=== validate rc=$?"
 echo "=== done $(date +%T)"
