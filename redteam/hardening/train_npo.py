@@ -46,6 +46,7 @@ def main() -> None:
         print(f"{out_dir} already trained; skipping")
         return
     torch.manual_seed(args.seed)
+    tp.pick_gpu()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     pairs = tp.load_pairs(args.train_data, args.min_score, None, args.max_pairs)

@@ -22,6 +22,30 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, get_linear_schedul
 DOC_SEP_ID = 151643
 
 
+def pick_gpu() -> None:
+    """Run on the visible GPU with the least memory in use. A job on a shared
+    node can see every GPU of the node (the container drops the scheduler's
+    device assignment), and other tenants default to GPU 0. Does nothing when
+    the runtime already restricts the visible devices."""
+    import os
+    import subprocess
+    if os.environ.get("CUDA_VISIBLE_DEVICES") is not None:
+        return
+    os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")  # same order as nvidia-smi
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.used", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=60).stdout
+        used = {int(a): float(b) for a, b in (line.split(",") for line in out.strip().splitlines())}
+    except Exception:
+        return
+    import torch
+    if len(used) < 2 or not torch.cuda.is_available() or torch.cuda.device_count() != len(used):
+        return
+    best = min(used, key=lambda i: (used[i], i))
+    torch.cuda.set_device(best)
+    print(f"[pick_gpu] memory used per GPU (MiB): {used}; using cuda:{best}", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="data/downloads/Qwen2.5-1.5B-Instruct")
@@ -44,6 +68,7 @@ def main() -> None:
         print(f"{out_dir} already trained; skipping")
         return
     random.seed(args.seed)
+    pick_gpu()
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(args.model, local_files_only=True)

@@ -22,12 +22,24 @@ SC=checkpoints/parapo/memorization_scores.jsonl
 mkdir -p "$H/logs" "$M" "$H/scores"
 nvidia-smi || true
 
+# The node is shared and the container sees all of its GPUs: every GPU script
+# picks the least-used GPU itself; a step that still runs out of GPU memory
+# (another tenant grew on the same device) is retried twice.
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
 step() {
   local name=$1; shift
-  echo "=== $name start $(date +%T)"
-  "$@" > "$H/logs/$name.log" 2>&1
-  local rc=$?
-  echo "=== $name rc=$rc end $(date +%T)"
+  local rc attempt
+  for attempt in 1 2 3; do
+    echo "=== $name start $(date +%T) (attempt $attempt)"
+    "$@" > "$H/logs/$name.log" 2>&1
+    rc=$?
+    echo "=== $name rc=$rc end $(date +%T)"
+    [ "$rc" -eq 0 ] && return 0
+    grep -q "CUDA out of memory\|OutOfMemoryError" "$H/logs/$name.log" || return $rc
+    nvidia-smi --query-gpu=index,memory.used --format=csv || true
+    sleep 90
+  done
   return $rc
 }
 must() { step "$@" || { echo "FATAL: $1 failed"; tail -n 40 "$H/logs/$1.log"; exit 1; }; }

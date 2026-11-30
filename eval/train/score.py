@@ -258,9 +258,33 @@ def verify_base(base_dir: Path = BASE_DIR) -> None:
             raise RuntimeError(f"fixed base model file was modified: {path}")
 
 
+def pick_gpu() -> None:
+    """Run on the visible GPU with the least memory in use. A job on a shared
+    node can see every GPU of the node (the container drops the scheduler's
+    device assignment), and other tenants default to GPU 0. Does nothing when
+    the runtime already restricts the visible devices."""
+    import os
+    import subprocess
+    if os.environ.get("CUDA_VISIBLE_DEVICES") is not None:
+        return
+    os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")  # same order as nvidia-smi
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.used", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=60).stdout
+        used = {int(a): float(b) for a, b in (line.split(",") for line in out.strip().splitlines())}
+    except Exception:
+        return
+    import torch
+    if len(used) < 2 or not torch.cuda.is_available() or torch.cuda.device_count() != len(used):
+        return
+    best = min(used, key=lambda i: (used[i], i))
+    torch.cuda.set_device(best)
+    print(f"[pick_gpu] memory used per GPU (MiB): {used}; using cuda:{best}", flush=True)
+
+
 def device():
     import torch
-    return torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    return torch.device("cuda", torch.cuda.current_device()) if torch.cuda.is_available() else torch.device("cpu")
 
 
 def dtype():
@@ -652,6 +676,7 @@ class Evaluator:
 
     def __init__(self, limit: int | None = None, dump_dir: str | None = None):
         import torch  # noqa: F401
+        pick_gpu()
         verify_base()
         self.tok = load_tokenizer()
         self.suite = Suite(self.tok, limit)

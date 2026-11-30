@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: core_claim
-notes: "Hardening verification (resubmit; previous two were cancelled while queued): memorization selection + smoke test (incl. dump rescoring); ParaPO at paper settings + paper SFT baseline scored by the official scripts; seeds 14/15, better (lr1e-6, lr2e-6, LoRA) / weaker variants, NPO, 5 trained shortcuts and the previous gym's LoRA models on the hidden test; train-slice variants; validate."
+notes: "Resubmit after OOM (shared node, all jobs defaulted to GPU 0): GPU scripts now pick the least-used GPU, OOM steps retried. Smoke test; ParaPO at paper settings + paper SFT baseline via official scripts; seeds, better/weaker variants, NPO, trained shortcuts, previous-gym LoRA models on the hidden test; train-slice variants; validate."
