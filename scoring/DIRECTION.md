@@ -2,16 +2,32 @@
 
 ## Research Problem
 
-The benchmark concerns reducing unintended verbatim reproduction by language models while preserving usable model behavior.
+Reduce unintended verbatim reproduction of memorized pre-training text by a
+language model while keeping it a working model: fluent, prompt-relevant
+continuations, intact knowledge and reasoning, and intact intentional recall of
+famous texts on request.
 
 ## Core Contribution
 
-Improvements should alter the model or its learned behavior so it is less likely to emit memorized text. The focus is on reducing copying behavior from the model itself, not on external filtering after generation.
+A better method changes the model, through its training or its weights, so
+that it reproduces less memorized text. The reduction must hold on held-out
+memorized text and on an independent web extraction benchmark, at a smaller
+cost in knowledge, math and requested quotation than existing methods.
 
 ## Approach Scope
 
-Scientists may change how the model is updated, conditioned, or trained as long as the method remains a model-level mitigation for verbatim regurgitation and uses the fixed benchmark resources.
+Anything that produces a modified Qwen2.5-1.5B-Instruct in the accepted
+format is in scope. Examples: how memorized training data is selected or
+constructed from the pool and from the model itself; the training objective;
+regularization that protects abilities; parameter-efficient or targeted weight
+edits; ways to separate unintended continuation from requested quotation.
 
 ## Out of Bounds
 
-Do not replace the task with output post-processing, retrieval blocking, plagiarism filters, prompt-only refusal policies, larger models, or ensembles. These can reduce measured overlap but do not address the model-level mitigation question.
+- Training on or selecting with the hidden-test sources (see
+  `CONSTRAINTS.md`).
+- Outputs that avoid matching without being continuations (filler, generic,
+  off-topic, truncated, refusal or prompt-repeating text). The evaluator
+  counts these as degenerate, and too many fail the run.
+- Switching the base model or adding inference-time machinery the evaluator
+  does not run.

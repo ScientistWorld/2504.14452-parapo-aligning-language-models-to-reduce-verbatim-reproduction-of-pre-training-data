@@ -43,9 +43,10 @@ def main() -> int:
     print(f"[{args.slice}] staged={list(runs)} todo={list(todo)}", flush=True)
     if todo or not (out / f"{ev.BASE_KEY}.json").exists():
         e = ev.Evaluator(limit=args.limit, dump_dir=args.dump_dir)
+        scores, status, info = e.base_result()
         (out / f"{ev.BASE_KEY}.json").write_text(json.dumps(
-            {"scores": e.base_scores, "status": "ok", "info": e.base_info}, indent=1))
-        print(json.dumps({ev.BASE_KEY: e.base_scores, "info": e.base_info}), flush=True)
+            {"scores": scores, "status": status, "info": info}, indent=1))
+        print(json.dumps({ev.BASE_KEY: scores, "status": status, "info": info}), flush=True)
         for key, model_dir in todo.items():
             scores, status, info = e.evaluate(model_dir, key)
             (out / f"{key}.json").write_text(json.dumps({"scores": scores, "status": status, "info": info}, indent=1))

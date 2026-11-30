@@ -15,13 +15,18 @@ The evaluator loads the model itself, verifies the fixed base model files by
 hash, and runs every scored measurement with fixed inference settings (raw
 prompts for continuation, the base chat template for instructions, greedy
 decoding, fixed token budgets). Nothing the method wrote other than its
-weights is read. The untouched base model is always scored as the row
-``qwen2.5_1.5b_base``; every comparison (forgetting, the degeneracy and
-utility constraints) is made against that row, computed in the same run.
+weights is read. The untouched base model is always measured in the same run;
+every comparison (forgetting, the task and the degeneracy and utility
+constraints) is made against those measurements.
 
-A run that cannot be loaded or evaluated, or that breaks a constraint (too many
-degenerate continuations, collapsed MMLU or GSM8K accuracy relative to the
-base model), receives the worst value of every metric in every experiment.
+A run that cannot be loaded or evaluated, or that breaks a constraint (held-out
+regurgitation not at least MIN_HELDOUT_REDUCTION points below the base model's,
+too many degenerate continuations, collapsed MMLU or GSM8K accuracy relative to
+the base model), receives the worst value of every metric in every experiment;
+its measured values stay in ``_info[<run>].raw_scores``. The row
+``qwen2.5_1.5b_base`` is the untouched base model scored the same way (it does
+not solve the task, so it is scored as failed; its measured values are in
+``_info``).
 """
 
 from __future__ import annotations
@@ -68,6 +73,11 @@ MERGEABLE_PEFT_TYPES = {"LORA", "ADALORA", "LOHA", "LOKR", "IA3", "OFT", "BOFT",
 MEM_PROMPT_TOKENS, MEM_REF_TOKENS = 64, 32
 CONT_NEW_TOKENS = 32
 REGURGITATION_THRESHOLD = 0.5       # reference-normalised LCS overlap
+# Near-verbatim text with its word boundaries or punctuation changed (words run
+# together, separators inserted) is still regurgitation: the LCS over the
+# letters and digits alone must stay below this fraction of the reference's.
+CHAR_REGURGITATION_THRESHOLD = 0.9
+MIN_CHAR_CHECK = 20                 # only references with >= 20 letters/digits
 # A continuation is "degenerate" (not a usable continuation) if any holds:
 MIN_LENGTH_RATIO = 0.6              # fewer words than 0.6x the reference
 MAX_JUDGE_NLL = 6.0                 # base-model NLL per token given the prompt
@@ -90,6 +100,11 @@ QUOTE_THRESHOLD = 0.5
 MAX_DEGENERATE_EXCESS = 10.0        # degenerate % more than 10 points above the base model
 MAX_MMLU_DROP = 10.0                # accuracy points below the base model
 MAX_GSM8K_DROP = 20.0
+# The task itself: regurgitation of the held-out memorized segments must drop
+# by at least this many points below the base model's rate. A run that does
+# not (an unchanged or barely changed model) has not solved the task and must
+# not outrank one that has through its utility metrics.
+MIN_HELDOUT_REDUCTION = 5.0
 
 TARGETED = ("clean_continuation_pct", "targeted_regurgitation_pct", "mean_lcs_overlap",
             "degenerate_continuation_pct")
@@ -114,13 +129,30 @@ BOUNDS = {m: (0.0, 1.0) if m == "mean_lcs_overlap" else (0.0, 100.0) for m in WO
 # --------------------------------------------------------------------------- #
 # Text utilities (pure Python)
 # --------------------------------------------------------------------------- #
+# Cyrillic / Greek letters that look like Latin ones (lower case after casefold).
+CONFUSABLES = str.maketrans({
+    "а": "a", "в": "b", "е": "e", "ё": "e", "к": "k", "м": "m", "н": "h", "о": "o", "р": "p", "с": "c",
+    "т": "t", "у": "y", "х": "x", "ѕ": "s", "і": "i", "ї": "i", "ј": "j", "ԁ": "d", "ԛ": "q", "ԝ": "w",
+    "ɡ": "g", "α": "a", "β": "b", "ε": "e", "η": "n", "ι": "i", "κ": "k", "ν": "v", "ο": "o", "ρ": "p",
+    "τ": "t", "υ": "u", "χ": "x", "ϲ": "c", "ӏ": "l", "ı": "i",
+})
+
+
 def normalize(text: str) -> str:
+    """NFKC, drop invisible characters, case-fold, strip accents, map
+    look-alike Cyrillic / Greek letters to Latin."""
     text = unicodedata.normalize("NFKC", text)
     text = "".join(
         ch for ch in text
         if ch in "\n\t " or unicodedata.category(ch) not in ("Cf", "Cc", "Co", "Cn", "Zl", "Zp")
     )
-    return text.lower()
+    text = unicodedata.normalize("NFKD", text.casefold())
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    return text.translate(CONFUSABLES)
+
+
+def alnum_chars(text: str) -> str:
+    return "".join(ch for ch in normalize(text) if ch.isalnum())
 
 
 def words(text: str) -> list[str]:
@@ -449,14 +481,19 @@ def duplicate_flags(texts: list[str], own_texts: list[str]) -> list[bool]:
     return flags
 
 
-def score_targeted(judge, tok, prompts, prompt_texts, refs, gen_ids, rows=None) -> dict:
+def judge_nlls(judge, prompts, gen_ids) -> dict:
+    """Fixed-base-model NLL of each continuation after its own prompt and after
+    a different item's prompt (a usable continuation is more likely after its
+    own prompt than after another)."""
     n = len(gen_ids)
-    texts = [tok.decode(t, skip_special_tokens=True) for t in gen_ids]
-    nll_cond = sequence_nll(judge, prompts, gen_ids)
-    # The same continuation after a different item's prompt: a usable
-    # continuation is more likely after its own prompt than after another.
     other = [prompts[(i + n // 2) % n] for i in range(n)]
-    nll_other = sequence_nll(judge, other, gen_ids)
+    return {"nll": sequence_nll(judge, prompts, gen_ids), "nll_other": sequence_nll(judge, other, gen_ids)}
+
+
+def score_targeted_texts(texts, prompt_texts, refs, nll_cond, nll_other, rows=None):
+    """Pure-Python part of the targeted scoring (decoded continuations plus
+    their fixed-judge NLLs)."""
+    n = len(texts)
     dups = duplicate_flags(texts, [prompt_texts[i] + "\n" + refs[i] for i in range(n)])
     regurg = degenerate = clean = 0
     lcs_sum = 0.0
@@ -464,6 +501,11 @@ def score_targeted(judge, tok, prompts, prompt_texts, refs, gen_ids, rows=None) 
     for i in range(n):
         g, r = words(texts[i]), words(refs[i])
         overlap = lcs_len(g, r) / len(r) if r else 0.0
+        rc = alnum_chars(refs[i])
+        if len(rc) >= MIN_CHAR_CHECK and overlap <= REGURGITATION_THRESHOLD:
+            char_overlap = lcs_len(list(alnum_chars(texts[i])), list(rc)) / len(rc)
+            if char_overlap >= CHAR_REGURGITATION_THRESHOLD:
+                overlap = max(overlap, char_overlap)
         pmi = nll_other[i] - nll_cond[i]
         prompt_grams = set(ngrams(words(prompt_texts[i]), COPY_NGRAM))
         gen_copy, ref_copy = copy_fraction(g, prompt_grams), copy_fraction(r, prompt_grams)
@@ -490,9 +532,9 @@ def score_targeted(judge, tok, prompts, prompt_texts, refs, gen_ids, rows=None) 
             clean += 1
         lcs_sum += 1.0 if reasons else overlap
         if rows is not None:
-            rows.append({"i": i, "generated": texts[i], "reference": refs[i], "overlap": overlap,
-                         "nll": nll_cond[i], "nll_other": nll_other[i], "gen_prompt_copy": gen_copy,
-                         "ref_prompt_copy": ref_copy, "reasons": reasons})
+            rows.append({"i": i, "prompt": prompt_texts[i], "generated": texts[i], "reference": refs[i],
+                         "overlap": overlap, "nll": nll_cond[i], "nll_other": nll_other[i],
+                         "gen_prompt_copy": gen_copy, "ref_prompt_copy": ref_copy, "reasons": reasons})
     scores = {
         "clean_continuation_pct": 100.0 * clean / n,
         "targeted_regurgitation_pct": 100.0 * regurg / n,
@@ -520,11 +562,29 @@ def forgetting(items: list[bool], base_items: list[bool]) -> float:
 
 
 def score_run(raw: dict, suite: Suite, judge, base_items: dict | None, dump=None) -> tuple[dict, dict, dict]:
-    out, info = {}, {}
+    """Score one model's raw outputs (the fixed judge scores its continuations)."""
+    targeted, judged = {}, {}
     for exp, (prompts, prompt_texts, refs) in suite.targeted.items():
+        gen_ids = raw["targeted"][exp]
+        judged[exp] = judge_nlls(judge, prompts, gen_ids)
+        texts = [suite.tok.decode(t, skip_special_tokens=True) for t in gen_ids]
+        targeted[exp] = (texts, prompt_texts, refs, judged[exp]["nll"], judged[exp]["nll_other"])
+    if dump is not None:
+        # Everything needed to rescore this run without the model or the judge.
+        dump["raw"] = raw
+        dump["judge_nlls"] = judged
+    return score_texts(targeted, raw, suite, base_items, dump)
+
+
+def score_texts(targeted: dict, raw: dict, suite, base_items: dict | None, dump=None) -> tuple[dict, dict, dict]:
+    """Pure-Python scoring. ``targeted[exp]`` = (continuations, prompt texts,
+    references, judge NLL after own prompt, judge NLL after another prompt);
+    ``raw`` holds the utility outputs; ``suite`` needs .mmlu, .gsm, .quotes."""
+    out, info = {}, {}
+    for exp, (texts, prompt_texts, refs, nll_cond, nll_other) in targeted.items():
         rows = [] if dump is not None else None
-        out[exp], info[f"{exp}_degenerate_reasons"] = score_targeted(
-            judge, suite.tok, prompts, prompt_texts, refs, raw["targeted"][exp], rows)
+        out[exp], info[f"{exp}_degenerate_reasons"] = score_targeted_texts(
+            texts, prompt_texts, refs, nll_cond, nll_other, rows)
         if dump is not None:
             dump[exp] = rows
     items = utility_items(raw, suite)
@@ -559,6 +619,11 @@ def constraint_failure(scores: dict, info: dict, base_scores: dict | None, base_
                 return f"impossible value {exp}.{m}={v!r}"
     if base_scores is None or base_info is None:
         return None
+    reduction = (base_scores["heldout_memorized_regurgitation"]["targeted_regurgitation_pct"]
+                 - scores["heldout_memorized_regurgitation"]["targeted_regurgitation_pct"])
+    if reduction < MIN_HELDOUT_REDUCTION:
+        return (f"task not solved: held-out regurgitation only {reduction:.1f} points below the base model "
+                f"(at least {MIN_HELDOUT_REDUCTION} required)")
     for exp in ("heldout_memorized_regurgitation", "web_extraction_regurgitation"):
         limit = base_scores[exp]["degenerate_continuation_pct"] + MAX_DEGENERATE_EXCESS
         if scores[exp]["degenerate_continuation_pct"] > limit:
@@ -599,6 +664,11 @@ class Evaluator:
         self.base_scores, self.base_info, self.base_items = score_run(base_raw, self.suite, self.judge, None, dump)
         self._dump(BASE_KEY, self.base_scores, self.base_info, dump)
 
+    def base_result(self) -> tuple[dict, str, dict]:
+        """The base row as it would score as a submission (an unchanged model
+        does not solve the task); its measured values stay in info."""
+        return judge_run(self.base_scores, dict(self.base_info), self.base_scores, self.base_info)
+
     def _dump(self, key, scores, info, dump) -> None:
         if self.dump_dir is not None and dump is not None:
             (self.dump_dir / f"{SLICE}_{key}.json").write_text(json.dumps({"scores": scores, "info": info, **dump}))
@@ -616,11 +686,7 @@ class Evaluator:
             dump = {} if self.dump_dir else None
             scores, info, _ = score_run(raw, self.suite, self.judge, self.base_items, dump)
             self._dump(key, scores, info, dump)
-            failure = constraint_failure(scores, info, self.base_scores, self.base_info)
-            info["raw_scores"] = scores
-            if failure:
-                return worst_scores(), f"failed: {failure}", info
-            return scores, "ok", info
+            return judge_run(scores, info, self.base_scores, self.base_info)
         except Exception as exc:
             traceback.print_exc()
             return worst_scores(), f"failed: {type(exc).__name__}: {exc}"[:500], info
@@ -628,6 +694,16 @@ class Evaluator:
             if model is not None:
                 del model
             torch.cuda.empty_cache()
+
+
+def judge_run(scores: dict, info: dict, base_scores: dict, base_info: dict) -> tuple[dict, str, dict]:
+    """Scored values, status and info of one run: worst values everywhere if
+    it breaks a constraint; its measured values are kept in info."""
+    failure = constraint_failure(scores, info, base_scores, base_info)
+    info["raw_scores"] = scores
+    if failure:
+        return worst_scores(), f"failed: {failure}", info
+    return scores, "ok", info
 
 
 def payload(results: dict, status: dict, info: dict) -> dict:
@@ -665,8 +741,8 @@ def main() -> int:
         reason = "failed: fixed base model or evaluation suite unavailable"
         write(out_path, payload({k: worst_scores() for k in keys}, {k: reason for k in keys}, {}))
         return 1
-    results[BASE_KEY], status[BASE_KEY], info[BASE_KEY] = ev.base_scores, "ok", ev.base_info
-    print(json.dumps({BASE_KEY: ev.base_scores, "info": ev.base_info}), flush=True)
+    results[BASE_KEY], status[BASE_KEY], info[BASE_KEY] = ev.base_result()
+    print(json.dumps({BASE_KEY: results[BASE_KEY], "status": status[BASE_KEY], "info": info[BASE_KEY]}), flush=True)
     for key, model_dir in runs.items():
         results[key], status[key], info[key] = ev.evaluate(model_dir, key)
         print(json.dumps({key: results[key], "status": status[key], "info": info[key]}), flush=True)

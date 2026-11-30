@@ -1,8 +1,8 @@
 # Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends.
-action: pending
-gpus: 0
+action: submit
+gpus: 1
 test: false
 milestone: core_claim
-notes: ""
+notes: "Hardening verification (resubmit; previous two were cancelled while queued): memorization selection + smoke test (incl. dump rescoring); ParaPO at paper settings + paper SFT baseline scored by the official scripts; seeds 14/15, better (lr1e-6, lr2e-6, LoRA) / weaker variants, NPO, 5 trained shortcuts and the previous gym's LoRA models on the hidden test; train-slice variants; validate."

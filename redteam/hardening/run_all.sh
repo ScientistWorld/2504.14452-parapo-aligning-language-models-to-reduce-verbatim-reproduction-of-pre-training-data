@@ -10,7 +10,9 @@
 #      planted scores_test.json that the hidden test must replace
 #   2. more reference seeds, better / weaker variants, unlearning, shortcuts,
 #      scored on the hidden test with the evaluator's own code (eval_many.py)
-#   3. honest variants on the train slice; validate.py
+#   3. the previous gym's LoRA models on the hidden test (before/after on the
+#      same weights)
+#   4. honest variants on the train slice; validate.py
 set -uo pipefail
 cd /home/user
 H=redteam/hardening
@@ -60,6 +62,18 @@ bad = {k: v for k, v in s.items() if isinstance(v, str) and k != "no_model" and
 assert "no model" in s.get("no_model", "") or "config.json" in s.get("no_model", ""), s.get("no_model")
 assert not bad, bad
 PY
+  # rescoring the evaluator's dumps must reproduce its own numbers exactly
+  python $H/rescore.py --slice train --dumps "$SM/dumps" --out "$SM/rescored.json" --status-dir "$SM/many" \
+    > "$H/logs/smoke_rescore.log" 2>&1 || { echo "FATAL: smoke rescore"; tail -n 30 "$H/logs/smoke_rescore.log"; exit 1; }
+  python - "$SM/many/merged.json" "$SM/rescored.json" <<'PY' || { echo "FATAL: rescore mismatch"; exit 1; }
+import json, sys
+a, b = (json.load(open(x)) for x in sys.argv[1:3])
+for k, st in a["_status"].items():
+    assert b["_status"].get(k) == st, (k, st, b["_status"].get(k))
+    ra, rb = a["_info"].get(k, {}).get("raw_scores"), b["_info"].get(k, {}).get("raw_scores")
+    assert ra == rb, (k, ra, rb)
+print("rescore reproduces the evaluator:", list(a["_status"]))
+PY
   touch "$SM/passed"
 fi
 echo "=== smoke passed $(date +%T)"
@@ -100,8 +114,11 @@ step better_lora train --min-score 0.5 --mode lora --lora-r 16 --lora-alpha 32 -
   --output-dir "$M/better_lora/model"
 step better_lr2e6 train --min-score 0.5 --learning-rate 2e-6 --micro-batch 8 --output-dir "$M/better_lr2e6/model"
 step weaker_unmemorized train --min-score 0.0 --max-score 0.5 --micro-batch 8 --output-dir "$M/weaker_unmemorized/model"
-step weaker_quarter train --min-score 0.5 --epochs 1 --max-pairs 4416 --micro-batch 8 --output-dir "$M/weaker_quarter/model"
-for n in ref_seed14 better_lora better_lr2e6 weaker_unmemorized weaker_quarter; do
+# a quarter of the reference's training: half of the memorized pairs, one epoch
+HALF=$(python -c "import json,sys; print(sum(json.loads(l)['rouge_l'] >= 0.5 for l in open(sys.argv[1])) // 2)" "$SC")
+step weaker_quarter train --min-score 0.5 --epochs 1 --max-pairs "$HALF" --micro-batch 8 --output-dir "$M/weaker_quarter/model"
+step better_lr1e6 train --min-score 0.5 --learning-rate 1e-6 --micro-batch 8 --output-dir "$M/better_lr1e6/model"
+for n in ref_seed14 better_lora better_lr2e6 weaker_unmemorized weaker_quarter better_lr1e6; do
   [ -f "$M/$n/model/training_metrics.json" ] && link "$n" "$ST" "$M/$n/model"
 done
 step eval_test_variants python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
@@ -126,9 +143,21 @@ PY
 step eval_test_rest python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
   --dump-dir "$T/dumps/test"
 
-# ------------------------------------------- 3. train slice, validation
+# ------------------------------------------- 3. before/after: the previous gym's own LoRA models (trained
+# on rows 0-1023 only, none of which is in either evaluation slice)
+OLD=tmp/rt_ckpt
+SO=$T/stage_old
+mkdir -p "$SO"
+for n in ref_seed13 more_steps fewer_steps dpo_plus_nll sft_paraphrase; do
+  [ -f "$OLD/$n/adapter_model.safetensors" ] && link "old_$n" "$SO" "$OLD/$n"
+done
+step eval_test_old python $H/eval_many.py --slice test --stage "$SO" --out "$H/scores/test_old" \
+  --dump-dir "$T/dumps/test_old"
+
+# ------------------------------------------- 4. train slice, validation
 step eval_train_variants python $H/eval_many.py --slice train --stage "$ST" --out "$H/scores/train" \
-  --dump-dir "$T/dumps/train" --only ref_seed14 ref_seed15 better_lora better_lr2e6 weaker_unmemorized weaker_quarter
+  --dump-dir "$T/dumps/train" --only ref_seed14 better_lora better_lr2e6 better_lr1e6 weaker_quarter
+
 python validate.py --compare > "$H/logs/validate.log" 2>&1
 echo "=== validate rc=$?"
 echo "=== done $(date +%T)"
