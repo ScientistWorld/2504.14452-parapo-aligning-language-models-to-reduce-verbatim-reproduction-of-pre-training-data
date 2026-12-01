@@ -29,4 +29,4 @@
 - See HARDENING.md.
 
 ## Stop Justification
-- Completed at milestone `core_claim_plus`: the core claim on two regurgitation sets, the paper's baseline and memorized-segment ablation, and the utility / quotation trade-off. Not reproduced: book and creative-writing extraction, unlearning on BookSum, and the system-prompt and data-mix variants.
+- Completed at milestone `core_claim`.
