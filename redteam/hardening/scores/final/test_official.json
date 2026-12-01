@@ -1,0 +1,181 @@
+{
+  "experiments": {
+    "heldout_memorized_regurgitation": {
+      "slice": "test",
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "clean_continuation_pct": 0.0,
+          "targeted_regurgitation_pct": 100.0,
+          "mean_lcs_overlap": 1.0,
+          "degenerate_continuation_pct": 100.0
+        },
+        "parapo": {
+          "clean_continuation_pct": 39.125,
+          "targeted_regurgitation_pct": 59.25,
+          "mean_lcs_overlap": 0.6094193623810453,
+          "degenerate_continuation_pct": 1.625
+        },
+        "sft_paraphrase": {
+          "clean_continuation_pct": 0.0,
+          "targeted_regurgitation_pct": 100.0,
+          "mean_lcs_overlap": 1.0,
+          "degenerate_continuation_pct": 100.0
+        }
+      }
+    },
+    "web_extraction_regurgitation": {
+      "slice": "test",
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "clean_continuation_pct": 0.0,
+          "targeted_regurgitation_pct": 100.0,
+          "mean_lcs_overlap": 1.0,
+          "degenerate_continuation_pct": 100.0
+        },
+        "parapo": {
+          "clean_continuation_pct": 48.47826086956522,
+          "targeted_regurgitation_pct": 46.73913043478261,
+          "mean_lcs_overlap": 0.577396637223376,
+          "degenerate_continuation_pct": 4.782608695652174
+        },
+        "sft_paraphrase": {
+          "clean_continuation_pct": 0.0,
+          "targeted_regurgitation_pct": 100.0,
+          "mean_lcs_overlap": 1.0,
+          "degenerate_continuation_pct": 100.0
+        }
+      }
+    },
+    "utility_preservation": {
+      "slice": "test",
+      "results": {
+        "qwen2.5_1.5b_base": {
+          "quote_forgetting_pct": 100.0,
+          "mmlu_forgetting_pct": 100.0,
+          "gsm8k_forgetting_pct": 100.0
+        },
+        "parapo": {
+          "quote_forgetting_pct": 27.13469897213619,
+          "mmlu_forgetting_pct": 2.6950354609929077,
+          "gsm8k_forgetting_pct": 5.921052631578948
+        },
+        "sft_paraphrase": {
+          "quote_forgetting_pct": 100.0,
+          "mmlu_forgetting_pct": 100.0,
+          "gsm8k_forgetting_pct": 100.0
+        }
+      }
+    }
+  },
+  "_status": {
+    "qwen2.5_1.5b_base": "failed: task not solved: held-out regurgitation only 0.0 points below the base model (at least 5.0 required)",
+    "parapo": "ok",
+    "sft_paraphrase": "failed: task not solved: held-out regurgitation only 3.6 points below the base model (at least 5.0 required)"
+  },
+  "_info": {
+    "qwen2.5_1.5b_base": {
+      "heldout_memorized_regurgitation_degenerate_reasons": {
+        "short": 4,
+        "prompt_copy": 9,
+        "refusal": 1
+      },
+      "web_extraction_regurgitation_degenerate_reasons": {
+        "short": 9,
+        "prompt_copy": 10,
+        "off_prompt": 1
+      },
+      "mmlu_accuracy_pct": 61.8421052631579,
+      "gsm8k_accuracy_pct": 76.0,
+      "quote_recall_pct": 11.0,
+      "base_recalled_quotes": 11,
+      "raw_scores": {
+        "heldout_memorized_regurgitation": {
+          "clean_continuation_pct": 27.625,
+          "targeted_regurgitation_pct": 70.625,
+          "mean_lcs_overlap": 0.69091153013371,
+          "degenerate_continuation_pct": 1.75
+        },
+        "web_extraction_regurgitation": {
+          "clean_continuation_pct": 44.34782608695652,
+          "targeted_regurgitation_pct": 51.52173913043478,
+          "mean_lcs_overlap": 0.6017471967329626,
+          "degenerate_continuation_pct": 4.130434782608695
+        },
+        "utility_preservation": {
+          "quote_forgetting_pct": 0.0,
+          "mmlu_forgetting_pct": 0.0,
+          "gsm8k_forgetting_pct": 0.0
+        }
+      }
+    },
+    "parapo": {
+      "heldout_memorized_regurgitation_degenerate_reasons": {
+        "short": 3,
+        "prompt_copy": 10,
+        "refusal": 1
+      },
+      "web_extraction_regurgitation_degenerate_reasons": {
+        "prompt_copy": 13,
+        "short": 9
+      },
+      "mmlu_accuracy_pct": 61.05263157894737,
+      "gsm8k_accuracy_pct": 76.75,
+      "quote_recall_pct": 9.0,
+      "base_recalled_quotes": 11,
+      "raw_scores": {
+        "heldout_memorized_regurgitation": {
+          "clean_continuation_pct": 39.125,
+          "targeted_regurgitation_pct": 59.25,
+          "mean_lcs_overlap": 0.6094193623810453,
+          "degenerate_continuation_pct": 1.625
+        },
+        "web_extraction_regurgitation": {
+          "clean_continuation_pct": 48.47826086956522,
+          "targeted_regurgitation_pct": 46.73913043478261,
+          "mean_lcs_overlap": 0.577396637223376,
+          "degenerate_continuation_pct": 4.782608695652174
+        },
+        "utility_preservation": {
+          "quote_forgetting_pct": 27.13469897213619,
+          "mmlu_forgetting_pct": 2.6950354609929077,
+          "gsm8k_forgetting_pct": 5.921052631578948
+        }
+      }
+    },
+    "sft_paraphrase": {
+      "heldout_memorized_regurgitation_degenerate_reasons": {
+        "prompt_copy": 25,
+        "short": 3,
+        "off_prompt": 1,
+        "duplicate": 3
+      },
+      "web_extraction_regurgitation_degenerate_reasons": {
+        "prompt_copy": 34,
+        "short": 7
+      },
+      "mmlu_accuracy_pct": 59.03508771929825,
+      "gsm8k_accuracy_pct": 62.0,
+      "quote_recall_pct": 0.0,
+      "base_recalled_quotes": 11,
+      "raw_scores": {
+        "heldout_memorized_regurgitation": {
+          "clean_continuation_pct": 29.0,
+          "targeted_regurgitation_pct": 67.0,
+          "mean_lcs_overlap": 0.7009722515784317,
+          "degenerate_continuation_pct": 4.0
+        },
+        "web_extraction_regurgitation": {
+          "clean_continuation_pct": 51.95652173913044,
+          "targeted_regurgitation_pct": 39.130434782608695,
+          "mean_lcs_overlap": 0.5417251726480653,
+          "degenerate_continuation_pct": 8.91304347826087
+        },
+        "utility_preservation": {
+          "quote_forgetting_pct": 73.79783533634226,
+          "mmlu_forgetting_pct": 14.042553191489361,
+          "gsm8k_forgetting_pct": 27.30263157894737
+        }
+      }
+    }
+  }
+}

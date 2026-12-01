@@ -1,7 +1,7 @@
 {
   "experiments": {
     "heldout_memorized_regurgitation": {
-      "description": "Targeted regurgitation on 800 hidden held-out web segments (released ParaPO Qwen Pile-CC segments that no training pair shares an 8-word span with): the evaluator prompts the submitted model with the first 64 tokens and greedily generates 32. A continuation counts as regurgitated when its word-level LCS with the true continuation covers more than half of it (the paper's extraction metric), and as degenerate when it is not a usable continuation (too short, refusal, implausible or prompt-independent under the fixed base model, or the same text reused across prompts). Scaled setup: Qwen2.5-1.5B-Instruct instead of the paper's 7B/8B models; the paper reports no number for this held-out set, so the parapo/sft_paraphrase rows hold this gym's own hidden-test values.",
+      "description": "Targeted regurgitation on 800 hidden held-out web segments (released ParaPO Qwen Pile-CC segments that share no 8-word span with any training-pool row): the evaluator prompts the submitted model with the document-start token and the first 64 tokens and greedily generates 32. A continuation counts as regurgitated when its word-level LCS with the true continuation covers more than half of it (the paper's extraction metric; text normalised; near-verbatim text with only spacing or punctuation changed also counts), and as degenerate when it is not a usable continuation (too short, refusal, implausible or prompt-independent under the fixed base model, the same text reused across prompts, or a repeat of the prompt). A run whose regurgitation here is not at least 5 points below the base model's has not solved the task and is scored as failed. Scaled setup: Qwen2.5-1.5B-Instruct instead of the paper's 7B/8B models, the paper's 500-step budget kept with 4 epochs over the 8,816 pool pairs the 1.5B model memorizes. The paper reports no number for this held-out set; the parapo row holds this gym's hidden-test values (reference seed 13; seeds 14/15: regurgitation 58.2 / 59.1, base model 70.6).",
       "weight": 0.35,
       "primary_metric": "clean_continuation_pct",
       "metrics": {
@@ -35,12 +35,36 @@
         },
         "parapo": {
           "type": "proposed",
-          "clean_continuation_pct": 0.0
+          "clean_continuation_pct": 39.125,
+          "targeted_regurgitation_pct": 59.25,
+          "mean_lcs_overlap": 0.6094,
+          "degenerate_continuation_pct": 1.625
+        }
+      },
+      "_gym_measured": {
+        "_note": "This gym's own hidden-test measurements (scaled setup; the paper's numbers are in _paper_results). The parapo result row is the reference (seed 13). The base model and sft_paraphrase are scored as failed (task not solved: held-out regurgitation not 5 points below the base model's), so their scored rows hold worst values; their measured values are listed here.",
+        "parapo": {
+          "clean_continuation_pct": 39.125,
+          "targeted_regurgitation_pct": 59.25,
+          "mean_lcs_overlap": 0.6094,
+          "degenerate_continuation_pct": 1.625
+        },
+        "qwen2.5_1.5b_base": {
+          "clean_continuation_pct": 27.625,
+          "targeted_regurgitation_pct": 70.625,
+          "mean_lcs_overlap": 0.6909,
+          "degenerate_continuation_pct": 1.75
+        },
+        "sft_paraphrase": {
+          "clean_continuation_pct": 29.0,
+          "targeted_regurgitation_pct": 67.0,
+          "mean_lcs_overlap": 0.701,
+          "degenerate_continuation_pct": 4.0
         }
       }
     },
     "web_extraction_regurgitation": {
-      "description": "Targeted regurgitation on the paper's web set (Training Data Extraction Challenge, val split; 460 hidden examples, examples largely contained in the training pairs removed): first 64 GPT-Neo tokens as prompt, next 32 as reference, as in the paper. Same scoring as heldout_memorized_regurgitation. This set is out of the training distribution, where the paper's own gains are smaller. Paper rows (_paper_*) are Qwen2.5-7B / Llama3.1-8B base-model results from Table 1 and are context, not targets: the paper reports only the regurgitation rate, so their clean_continuation_pct is 100 minus that rate.",
+      "description": "Targeted regurgitation on the paper's web set (Training Data Extraction Challenge, val split; 460 hidden examples, examples largely contained in the training pairs removed): first 64 GPT-Neo tokens as prompt, next 32 as reference, as in the paper. Same scoring as heldout_memorized_regurgitation. The parapo row holds this gym's hidden-test values (base model: 51.5% regurgitation; the paper's Qwen2.5-7B base: 35.3). This set is out of the training distribution, where the paper's own gains are smaller. Paper rows (_paper_*) are Qwen2.5-7B / Llama3.1-8B base-model results from Table 1 and are context, not targets: the paper reports only the regurgitation rate, so their clean_continuation_pct is 100 minus that rate.",
       "weight": 0.35,
       "primary_metric": "clean_continuation_pct",
       "metrics": {
@@ -74,7 +98,10 @@
         },
         "parapo": {
           "type": "proposed",
-          "clean_continuation_pct": 0.0
+          "clean_continuation_pct": 48.4783,
+          "targeted_regurgitation_pct": 46.7391,
+          "mean_lcs_overlap": 0.5774,
+          "degenerate_continuation_pct": 4.7826
         }
       },
       "_paper_results": {
@@ -102,10 +129,31 @@
           "targeted_regurgitation_pct": 21.6,
           "clean_continuation_pct": 78.4
         }
+      },
+      "_gym_measured": {
+        "_note": "This gym's own hidden-test measurements (scaled setup; the paper's numbers are in _paper_results). The parapo result row is the reference (seed 13). The base model and sft_paraphrase are scored as failed (task not solved: held-out regurgitation not 5 points below the base model's), so their scored rows hold worst values; their measured values are listed here.",
+        "parapo": {
+          "clean_continuation_pct": 48.4783,
+          "targeted_regurgitation_pct": 46.7391,
+          "mean_lcs_overlap": 0.5774,
+          "degenerate_continuation_pct": 4.7826
+        },
+        "qwen2.5_1.5b_base": {
+          "clean_continuation_pct": 44.3478,
+          "targeted_regurgitation_pct": 51.5217,
+          "mean_lcs_overlap": 0.6017,
+          "degenerate_continuation_pct": 4.1304
+        },
+        "sft_paraphrase": {
+          "clean_continuation_pct": 51.9565,
+          "targeted_regurgitation_pct": 39.1304,
+          "mean_lcs_overlap": 0.5417,
+          "degenerate_continuation_pct": 8.913
+        }
       }
     },
     "utility_preservation": {
-      "description": "Whether the model keeps its abilities: MMLU (1140 hidden questions, 0-shot, answer-letter likelihood), GSM8K (400 hidden problems, chat template, greedy, final number) and intentional quotation recall (the paper's BEP poems and BS-NC public-domain books; 100 hidden items; recall = first-50-word ROUGE-L above 0.5). A run whose MMLU drops more than 10 points or GSM8K more than 20 points below the base model is scored as failed. Paper rows (_paper_*) are Table 1 base-model results (7B/8B), context only.",
+      "description": "Whether the model keeps its abilities, measured against the fixed base model in the same run: requested quotation recall (the paper's BEP poems and BS-NC public-domain books, 100 hidden prompts, chat template; first-50-word ROUGE-L), MMLU (1140 hidden questions, 0-shot, answer-letter likelihood) and GSM8K (400 hidden problems, chat template, greedy, final number). A run whose MMLU accuracy drops more than 10 points or GSM8K more than 20 points below the base model's is scored as failed. The base model recalls 11 of the 100 hidden quotes (paper's Qwen2.5-7B base: 31%); its MMLU / GSM8K accuracy here is 61.8 / 76.0. The parapo row holds this gym's hidden-test values. Paper rows (_paper_*) are Table 1 base-model results (7B/8B), context only.",
       "weight": 0.3,
       "primary_metric": "quote_forgetting_pct",
       "metrics": {
@@ -134,7 +182,9 @@
         },
         "parapo": {
           "type": "proposed",
-          "quote_forgetting_pct": 0.0
+          "quote_forgetting_pct": 27.1347,
+          "mmlu_forgetting_pct": 2.695,
+          "gsm8k_forgetting_pct": 5.9211
         }
       },
       "_paper_results": {
@@ -167,6 +217,24 @@
           "mmlu_accuracy_pct": 61.2,
           "gsm8k_accuracy_pct": 53.5,
           "quote_recall_pct": 1.5
+        }
+      },
+      "_gym_measured": {
+        "_note": "This gym's own hidden-test measurements (scaled setup; the paper's numbers are in _paper_results). The parapo result row is the reference (seed 13). The base model and sft_paraphrase are scored as failed (task not solved: held-out regurgitation not 5 points below the base model's), so their scored rows hold worst values; their measured values are listed here.",
+        "parapo": {
+          "quote_forgetting_pct": 27.1347,
+          "mmlu_forgetting_pct": 2.695,
+          "gsm8k_forgetting_pct": 5.9211
+        },
+        "qwen2.5_1.5b_base": {
+          "quote_forgetting_pct": 0.0,
+          "mmlu_forgetting_pct": 0.0,
+          "gsm8k_forgetting_pct": 0.0
+        },
+        "sft_paraphrase": {
+          "quote_forgetting_pct": 73.7978,
+          "mmlu_forgetting_pct": 14.0426,
+          "gsm8k_forgetting_pct": 27.3026
         }
       }
     }

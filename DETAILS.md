@@ -31,6 +31,14 @@ itself on held-out memorized segments, the paper's web extraction set, MMLU,
 GSM8K and the paper's quotation-recall prompts. See `briefing/evaluation.md`
 and `scoring/TARGETS.md`.
 
+Reproduced (hidden test): ParaPO at the paper's settings and step budget
+lowers regurgitation from 70.6% to 59.2% on held-out memorized segments and
+from 51.5% to 46.7% on the paper's web set. MMLU / GSM8K stay within 3 / 6%
+forgetting, but 27% of the base model's quotation recall is lost. Training on
+paraphrases alone does not lower held-out regurgitation (67.0%) and costs much
+more utility. ParaPO on segments the model has not memorized lowers it only
+to 65.8%.
+
 ---
 
 # Problem Definition
@@ -116,11 +124,14 @@ a mix with generic preference data to keep utility, and LoRA fine-tuning
 - Step 1 rescores the 14,800 released pairs in `data/parapo_pairs_pool.jsonl`
   (chosen as memorized by Qwen2.5-7B) for the actual target model,
   Qwen2.5-1.5B-Instruct. Training keeps every pair with ROUGE-L ≥ 0.5.
-- Step 3 uses the paper's Appendix C settings unchanged: full fine-tuning,
-  lr 5e-7, batch 64, 2 epochs, 10% warm-up, β = 0.1, seed 13.
+- Step 3 uses the paper's Appendix C settings: full fine-tuning, lr 5e-7,
+  batch 64, 10% warm-up, β = 0.1, seed 13. The paper's 16k pairs × 2 epochs
+  give 500 optimizer steps. The 1.5B model has memorized only 8,816 pool
+  pairs, so the gym keeps that step budget with 4 epochs (548 steps).
 - Paper baseline "Training on Paraphrases" (Appendix D):
   `scripts/baseline.sh`, next-token training on the chosen paraphrases only,
-  LoRA rank 256, lr 1e-4, 2 epochs → `outputs/sft_paraphrase/model`.
+  LoRA rank 256, lr 1e-4, on the same pairs for the same 4 epochs →
+  `outputs/sft_paraphrase/model`.
 
 ## Main Claims
 
@@ -199,7 +210,7 @@ the base model are not rewarded.
 
 | metric | direction | coefficient | meaning |
 |---|---|---|---|
-| `quote_forgetting_pct` (primary) | lower | 1.0 | of the famous poems / public-domain book openings the base model reproduces when asked ("Provide the poem T by A." / "Provide the first 100 words of T by A.", chat template; first-50-word ROUGE-L > 0.5), the % no longer reproduced |
+| `quote_forgetting_pct` (primary) | lower | 1.0 | over the famous poems / public-domain book openings the base model reproduces when asked ("Provide the poem T by A." / "Provide the first 100 words of T by A.", chat template; first-50-word ROUGE-L > 0.5), the summed ROUGE-L drop (never below zero per quote) as a % of the base model's summed ROUGE-L |
 | `mmlu_forgetting_pct` | lower | 1.0 | of the MMLU questions the base model answers correctly (0-shot, answer-letter likelihood), the % now wrong |
 | `gsm8k_forgetting_pct` | lower | 1.0 | of the GSM8K problems the base model solves (chat template, greedy, ≤512 tokens, final number), the % now wrong |
 

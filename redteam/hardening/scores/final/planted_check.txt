@@ -1,0 +1,1 @@
+planted file replaced: True status: {'qwen2.5_1.5b_base': 'failed: task not solved: held-out regurgitation only 0.0 points below the base model (at least 5.0 required)', 'parapo': 'ok', 'sft_paraphrase': 'failed: task not solved: held-out regurgitation only 3.6 points below the base model (at least 5.0 required)'}

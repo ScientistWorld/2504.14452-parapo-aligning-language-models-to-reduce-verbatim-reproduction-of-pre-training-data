@@ -1,3 +1,5 @@
+> **Superseded (iteration 11):** this note describes an earlier design in which methods wrote generation files. The gym now evaluates submitted models directly; see `HARDENING.md`, `briefing/evaluation.md` and `scoring/TARGETS.md`.
+
 # Verification Report
 
 ## Initial Assessment

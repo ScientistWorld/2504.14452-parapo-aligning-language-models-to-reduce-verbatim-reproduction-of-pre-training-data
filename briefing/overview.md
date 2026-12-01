@@ -30,3 +30,11 @@ Qwen pairs as the training pool. The hidden test runs the submitted model
 itself on held-out memorized segments, the paper's web extraction set, MMLU,
 GSM8K and the paper's quotation-recall prompts. See `briefing/evaluation.md`
 and `scoring/TARGETS.md`.
+
+Reproduced (hidden test): ParaPO at the paper's settings and step budget
+lowers regurgitation from 70.6% to 59.2% on held-out memorized segments and
+from 51.5% to 46.7% on the paper's web set. MMLU / GSM8K stay within 3 / 6%
+forgetting, but 27% of the base model's quotation recall is lost. Training on
+paraphrases alone does not lower held-out regurgitation (67.0%) and costs much
+more utility. ParaPO on segments the model has not memorized lowers it only
+to 65.8%.

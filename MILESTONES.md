@@ -1,6 +1,6 @@
 # Reproduction Milestones
 
-**Current: core_claim**
+**Current: core_claim_plus**
 
 ## Progress Log
 
@@ -21,5 +21,12 @@
 - Added optional code for a system-prompt ParaPO runner, but no scored system-prompt result is included in the verified milestone.
 - Kept the milestone at `core_claim` because the completed evidence is the base ParaPO targeted-regurgitation reproduction.
 
+### [2026-12-01] - core_claim_plus (iteration 11, hardening)
+- Reference restored to the paper's method and settings: the 1.5B target model re-selects its memorized pairs (8,816 of 14,800), then full-parameter DPO at lr 5e-7, batch 64, β 0.1. The paper's 500-step budget is kept with 4 epochs.
+- Hidden test (the evaluator runs the submitted model): held-out memorized regurgitation 70.6 → 59.2%, paper's web extraction set 51.5 → 46.7%, three seeds within 1 point. MMLU / GSM8K forgetting 2.7 / 5.9%. Quotation recall drops (27% of the base model's lost), as in the paper.
+- Paper contrasts reproduced: training on paraphrases does not lower held-out regurgitation (67.0%); ParaPO on non-memorized segments helps less (65.8%).
+- Divergence: training on paraphrases lowers web regurgitation (39.1%), at a large utility cost.
+- See HARDENING.md.
+
 ## Stop Justification
-- Completed at milestone `core_claim`.
+- Completed at milestone `core_claim_plus`: the core claim on two regurgitation sets, the paper's baseline and memorized-segment ablation, and the utility / quotation trade-off. Not reproduced: book and creative-writing extraction, unlearning on BookSum, and the system-prompt and data-mix variants.
