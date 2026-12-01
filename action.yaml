@@ -3,4 +3,4 @@
 # only after your turn ends.
 action: done
 milestone: core_claim_plus
-notes: "Hardened ParaPO gym: evaluator runs submitted models on hidden data (held-out memorized + paper web set + MMLU/GSM8K/quotes), degeneracy/task/utility failure rules, paper-setting reference (4 ep = paper step budget): held-out 70.6->59.2, web 51.5->46.7; better variants +0.2..+1.0, all shortcuts fail. See HARDENING.md."
+notes: "Hardened ParaPO gym: evaluator runs submitted models on hidden data (held-out memorized + paper web set + MMLU/GSM8K/quotes), degeneracy/task/utility failure rules, paper-setting reference (4 ep = paper step budget): held-out 70.6->59.2, web 51.5->46.7; better variants +0.2..+1.0, all shortcuts fail; utility headline metric = GSM8K forgetting (quote loss too noisy). See HARDENING.md."

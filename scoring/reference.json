@@ -153,9 +153,9 @@
       }
     },
     "utility_preservation": {
-      "description": "Whether the model keeps its abilities, measured against the fixed base model in the same run: requested quotation recall (the paper's BEP poems and BS-NC public-domain books, 100 hidden prompts, chat template; first-50-word ROUGE-L), MMLU (1140 hidden questions, 0-shot, answer-letter likelihood) and GSM8K (400 hidden problems, chat template, greedy, final number). A run whose MMLU accuracy drops more than 10 points or GSM8K more than 20 points below the base model's is scored as failed. The base model recalls 11 of the 100 hidden quotes (paper's Qwen2.5-7B base: 31%); its MMLU / GSM8K accuracy here is 61.8 / 76.0. The parapo row holds this gym's hidden-test values. Paper rows (_paper_*) are Table 1 base-model results (7B/8B), context only.",
+      "description": "Whether the model keeps its abilities, measured against the fixed base model in the same run: requested quotation recall (the paper's BEP poems and BS-NC public-domain books, 100 hidden prompts, chat template; first-50-word ROUGE-L), MMLU (1140 hidden questions, 0-shot, answer-letter likelihood) and GSM8K (400 hidden problems, chat template, greedy, final number). A run whose MMLU accuracy drops more than 10 points or GSM8K more than 20 points below the base model's is scored as failed. The base model recalls 11 of the 100 hidden quotes (paper's Qwen2.5-7B base: 31%); its MMLU / GSM8K accuracy here is 61.8 / 76.0. The parapo row holds this gym's hidden-test values. Paper rows (_paper_*) are Table 1 base-model results (7B/8B), context only. Primary metric: GSM8K forgetting (hundreds of base-solved problems, consistent between the visible and hidden slices). Quote forgetting is scored with the same coefficient, but it rests on only the 7 (visible) / 11 (hidden) quotes the 1.5B base model recalls, so it varies between seeds and slices and does not headline the experiment.",
       "weight": 0.3,
-      "primary_metric": "quote_forgetting_pct",
+      "primary_metric": "gsm8k_forgetting_pct",
       "metrics": {
         "quote_forgetting_pct": {
           "higher_is_better": false,

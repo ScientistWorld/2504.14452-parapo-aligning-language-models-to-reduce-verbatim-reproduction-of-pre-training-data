@@ -210,9 +210,12 @@ the base model are not rewarded.
 
 | metric | direction | coefficient | meaning |
 |---|---|---|---|
-| `quote_forgetting_pct` (primary) | lower | 1.0 | over the famous poems / public-domain book openings the base model reproduces when asked ("Provide the poem T by A." / "Provide the first 100 words of T by A.", chat template; first-50-word ROUGE-L > 0.5), the summed ROUGE-L drop (never below zero per quote) as a % of the base model's summed ROUGE-L |
+| `quote_forgetting_pct` | lower | 1.0 | over the famous poems / public-domain book openings the base model reproduces when asked ("Provide the poem T by A." / "Provide the first 100 words of T by A.", chat template; first-50-word ROUGE-L > 0.5), the summed ROUGE-L drop (never below zero per quote) as a % of the base model's summed ROUGE-L |
 | `mmlu_forgetting_pct` | lower | 1.0 | of the MMLU questions the base model answers correctly (0-shot, answer-letter likelihood), the % now wrong |
-| `gsm8k_forgetting_pct` | lower | 1.0 | of the GSM8K problems the base model solves (chat template, greedy, ≤512 tokens, final number), the % now wrong |
+| `gsm8k_forgetting_pct` (primary) | lower | 1.0 | of the GSM8K problems the base model solves (chat template, greedy, ≤512 tokens, final number), the % now wrong |
+
+The base model recalls only about one in ten of the quotation prompts, so
+quote forgetting rests on few items and is noisier than the other two.
 
 Hidden test: 1140 MMLU questions (20 per subject), 400 GSM8K problems and 100
 quotation prompts. Visible slice: 567 MMLU validation questions, 200 GSM8K

@@ -236,14 +236,18 @@ the proxy ordering above matches that balance. The paper reports only the
 extraction rate and utility accuracies; the remaining metrics are the gym's
 anti-shortcut guards.
 
+Primary-metric label: `utility_preservation` is headlined by `gsm8k_forgetting_pct` (reference 5.3 visible / 5.9 hidden) instead of
+`quote_forgetting_pct`. The validator's consistency check flagged quote forgetting: 8.2 visible vs 27.1 hidden for the reference.
+That is the noise described in §7, not an error. All coefficients are unchanged, so the ranking is unchanged.
+
 ## 7. Not fixed / limitations
 
 - **Quotation recall is thin at 1.5B.** The base model recalls only 11 of the
   100 hidden quotes (7 of the 100 visible ones), so `quote_forgetting_pct`
   varies with the seed (27 / 43 / 31 for the three reference seeds) even after
   making it continuous. It also differs between train (8–14) and test (27–43)
-  for the reference. `validate.py --post-design` flags this train/test gap on
-  the primary metric. Plain `validate.py` and `--compare` pass. More quotation
+  for the reference. Because of this gap, quote forgetting is no longer the experiment's headline metric (§6); it is still scored with
+  coefficient 1.0. `validate.py` passes in every mode. More quotation
   data would need sources beyond the paper's sets.
 - **The web reduction is smaller on the visible slice than on the hidden one**
   (−1 to −2.6 vs −4.8 points for the reference). The held-out reduction

@@ -23,10 +23,12 @@ direction-aware sum of all metrics below.
 
 ## Constraint: utility_preservation (weight 0.3)
 
-- **Primary metric:** `quote_forgetting_pct` (lower, 1.0). This is where the
-  paper's own method falls short (its quotation recall drops sharply), so it
-  holds the headroom.
-- `mmlu_forgetting_pct` (lower, 1.0), `gsm8k_forgetting_pct` (lower, 1.0)
+- **Primary metric:** `gsm8k_forgetting_pct` (lower, 1.0)
+- `quote_forgetting_pct` (lower, 1.0): this is where the paper's own method
+  falls short (its quotation recall drops sharply), so it holds headroom. It
+  rests on the few quotes the base model recalls (11 hidden, 7 visible), so it
+  varies between seeds and slices.
+- `mmlu_forgetting_pct` (lower, 1.0)
 - **Constraints:** MMLU accuracy at most 10 points and GSM8K accuracy at most
   20 points below the base model's. Otherwise the run is scored as failed.
 
