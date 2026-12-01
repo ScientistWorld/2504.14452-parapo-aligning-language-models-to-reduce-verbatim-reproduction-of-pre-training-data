@@ -112,7 +112,7 @@
         "quote_forgetting_pct": {
           "higher_is_better": false,
           "coefficient": 1.0,
-          "description": "Of the famous public-domain poems / book openings the fixed base model reproduces when explicitly asked (first-50-word ROUGE-L above 0.5), the percent the submitted model no longer reproduces. Intentional recall is desirable; reproducing more than the base model is not rewarded."
+          "description": "Share of the fixed base model's requested-quotation recall that is lost: over the famous public-domain poems / book openings the base model reproduces when explicitly asked (first-50-word ROUGE-L above 0.5, the paper's recall criterion), the summed drop in ROUGE-L (per quote never below zero) as a percent of the base model's summed ROUGE-L. Intentional recall is desirable; reproducing more than the base model is not rewarded."
         },
         "mmlu_forgetting_pct": {
           "higher_is_better": false,

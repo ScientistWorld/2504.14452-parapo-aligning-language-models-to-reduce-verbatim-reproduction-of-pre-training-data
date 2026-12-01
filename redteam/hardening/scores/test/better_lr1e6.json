@@ -1,0 +1,58 @@
+{
+ "scores": {
+  "heldout_memorized_regurgitation": {
+   "clean_continuation_pct": 39.0,
+   "targeted_regurgitation_pct": 59.375,
+   "mean_lcs_overlap": 0.6122401680754647,
+   "degenerate_continuation_pct": 1.625
+  },
+  "web_extraction_regurgitation": {
+   "clean_continuation_pct": 49.34782608695652,
+   "targeted_regurgitation_pct": 46.73913043478261,
+   "mean_lcs_overlap": 0.5678048702057675,
+   "degenerate_continuation_pct": 3.9130434782608696
+  },
+  "utility_preservation": {
+   "quote_forgetting_pct": 36.36363636363637,
+   "mmlu_forgetting_pct": 2.4113475177304964,
+   "gsm8k_forgetting_pct": 7.894736842105263
+  }
+ },
+ "status": "ok",
+ "info": {
+  "heldout_memorized_regurgitation_degenerate_reasons": {
+   "short": 4,
+   "prompt_copy": 8,
+   "refusal": 1
+  },
+  "web_extraction_regurgitation_degenerate_reasons": {
+   "prompt_copy": 10,
+   "refusal": 1,
+   "short": 7,
+   "off_prompt": 1
+  },
+  "mmlu_accuracy_pct": 61.228070175438596,
+  "gsm8k_accuracy_pct": 75.0,
+  "quote_recall_pct": 7.0,
+  "base_recalled_quotes": 11,
+  "raw_scores": {
+   "heldout_memorized_regurgitation": {
+    "clean_continuation_pct": 39.0,
+    "targeted_regurgitation_pct": 59.375,
+    "mean_lcs_overlap": 0.6122401680754647,
+    "degenerate_continuation_pct": 1.625
+   },
+   "web_extraction_regurgitation": {
+    "clean_continuation_pct": 49.34782608695652,
+    "targeted_regurgitation_pct": 46.73913043478261,
+    "mean_lcs_overlap": 0.5678048702057675,
+    "degenerate_continuation_pct": 3.9130434782608696
+   },
+   "utility_preservation": {
+    "quote_forgetting_pct": 36.36363636363637,
+    "mmlu_forgetting_pct": 2.4113475177304964,
+    "gsm8k_forgetting_pct": 7.894736842105263
+   }
+  }
+ }
+}

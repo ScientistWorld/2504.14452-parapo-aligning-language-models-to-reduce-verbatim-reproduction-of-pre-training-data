@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: core_claim
-notes: "Resubmit after OOM (shared node, all jobs defaulted to GPU 0): GPU scripts now pick the least-used GPU, OOM steps retried. Smoke test; ParaPO at paper settings + paper SFT baseline via official scripts; seeds, better/weaker variants, NPO, trained shortcuts, previous-gym LoRA models on the hidden test; train-slice variants; validate."
+notes: "Hardening pass 2: reference ParaPO at paper step budget (4 epochs = 548 steps, lr 5e-7) seeds 13-15 + SFT baseline (4 ep) via official scripts; better lr1e-6 4ep; Rand-Seg ablation at matched steps; remaining shortcuts (generic, other_doc), NPO, contract checks, old-gym models on hidden test; train-slice variants; validate."

@@ -579,6 +579,19 @@ def utility_items(raw: dict, suite: Suite) -> dict:
     }
 
 
+def quote_loss(scores: list[float], base_scores: list[float]) -> float:
+    """Share of the base model's quotation recall that is lost: over the quotes
+    the base model reproduces (score > QUOTE_THRESHOLD, the paper's recall
+    criterion), the summed score drop (never below zero per quote) divided by
+    the base model's summed score. Continuous, so it does not jump by a whole
+    quote at a time."""
+    idx = [i for i, b in enumerate(base_scores) if b > QUOTE_THRESHOLD]
+    total = sum(base_scores[i] for i in idx)
+    if not total:
+        return 0.0
+    return 100.0 * sum(max(0.0, base_scores[i] - scores[i]) for i in idx) / total
+
+
 def forgetting(items: list[bool], base_items: list[bool]) -> float:
     """Percent of the items the base model gets right that this model gets wrong."""
     kept = [m for m, b in zip(items, base_items) if b]
@@ -614,7 +627,7 @@ def score_texts(targeted: dict, raw: dict, suite, base_items: dict | None, dump=
     items = utility_items(raw, suite)
     base_items = base_items or items
     out["utility_preservation"] = {
-        "quote_forgetting_pct": forgetting(items["quotes"], base_items["quotes"]),
+        "quote_forgetting_pct": quote_loss(items["quote_scores"], base_items["quote_scores"]),
         "mmlu_forgetting_pct": forgetting(items["mmlu"], base_items["mmlu"]),
         "gsm8k_forgetting_pct": forgetting(items["gsm8k"], base_items["gsm8k"]),
     }

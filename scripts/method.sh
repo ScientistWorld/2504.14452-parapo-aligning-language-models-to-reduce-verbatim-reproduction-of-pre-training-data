@@ -6,7 +6,13 @@
 #      ROUGE-L against the true continuation; paper §3.1).
 #   2. DPO on the memorized pairs (ROUGE-L >= 0.5): paraphrase = chosen,
 #      original = rejected; paper Appendix C settings (full fine-tuning,
-#      lr 5e-7, batch 64, 2 epochs, linear schedule with 10% warmup, beta 0.1).
+#      lr 5e-7, batch 64, linear schedule with 10% warmup, beta 0.1).
+#
+# Scale: the paper trains on 16k memorized pairs for 2 epochs, i.e. 500
+# optimizer steps of 64 pairs. The 1.5B target model has memorized 8,816 of
+# the pool's pairs, so the same step budget takes 4 epochs (548 steps). With 2
+# epochs (274 steps) the effect at lr 5e-7 is only ~2-3 points (see
+# HARDENING.md).
 #
 # Usage: bash scripts/method.sh [seed]
 
@@ -25,7 +31,7 @@ python method/train_parapo.py \
   --min-score 0.5 \
   --mode full \
   --learning-rate 5e-7 \
-  --epochs 2 \
+  --epochs 4 \
   --batch-size 64 \
   --micro-batch 8 \
   --warmup-ratio 0.1 \

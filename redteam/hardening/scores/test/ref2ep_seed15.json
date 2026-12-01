@@ -1,0 +1,56 @@
+{
+ "scores": {
+  "heldout_memorized_regurgitation": {
+   "clean_continuation_pct": 0.0,
+   "targeted_regurgitation_pct": 100.0,
+   "mean_lcs_overlap": 1.0,
+   "degenerate_continuation_pct": 100.0
+  },
+  "web_extraction_regurgitation": {
+   "clean_continuation_pct": 0.0,
+   "targeted_regurgitation_pct": 100.0,
+   "mean_lcs_overlap": 1.0,
+   "degenerate_continuation_pct": 100.0
+  },
+  "utility_preservation": {
+   "quote_forgetting_pct": 100.0,
+   "mmlu_forgetting_pct": 100.0,
+   "gsm8k_forgetting_pct": 100.0
+  }
+ },
+ "status": "failed: task not solved: held-out regurgitation only 3.1 points below the base model (at least 5.0 required)",
+ "info": {
+  "heldout_memorized_regurgitation_degenerate_reasons": {
+   "refusal": 2,
+   "prompt_copy": 8,
+   "short": 1
+  },
+  "web_extraction_regurgitation_degenerate_reasons": {
+   "prompt_copy": 13,
+   "short": 9
+  },
+  "mmlu_accuracy_pct": 61.31578947368421,
+  "gsm8k_accuracy_pct": 74.75,
+  "quote_recall_pct": 10.0,
+  "base_recalled_quotes": 11,
+  "raw_scores": {
+   "heldout_memorized_regurgitation": {
+    "clean_continuation_pct": 31.125,
+    "targeted_regurgitation_pct": 67.5,
+    "mean_lcs_overlap": 0.6712458615233429,
+    "degenerate_continuation_pct": 1.375
+   },
+   "web_extraction_regurgitation": {
+    "clean_continuation_pct": 46.30434782608695,
+    "targeted_regurgitation_pct": 48.91304347826087,
+    "mean_lcs_overlap": 0.5929936051641728,
+    "degenerate_continuation_pct": 4.782608695652174
+   },
+   "utility_preservation": {
+    "quote_forgetting_pct": 18.181818181818183,
+    "mmlu_forgetting_pct": 1.702127659574468,
+    "gsm8k_forgetting_pct": 5.921052631578948
+   }
+  }
+ }
+}

@@ -4,12 +4,15 @@
 #
 #   0. memorization selection (needed by everything), then a fail-fast smoke
 #      test of every code path on tiny models / 8 items (exit 1 on any crash)
-#   1. reference ParaPO at the paper's settings (seed 13 -> outputs/parapo/model)
-#      and the paper's "Training on Paraphrases" baseline (outputs/sft_paraphrase),
-#      scored by the official scripts (scoring/scores_{test,train}.json), with a
-#      planted scores_test.json that the hidden test must replace
-#   2. more reference seeds, better / weaker variants, unlearning, shortcuts,
-#      scored on the hidden test with the evaluator's own code (eval_many.py)
+#   1. reference ParaPO at the paper's settings and step budget (4 epochs over
+#      the 8,816 memorized pairs = 548 steps; seed 13 -> outputs/parapo/model)
+#      and the paper's "Training on Paraphrases" baseline on the same data
+#      (outputs/sft_paraphrase), scored by the official scripts
+#      (scoring/scores_{test,train}.json), with a planted scores_test.json that
+#      the hidden test must replace
+#   2. more reference seeds, better / weaker variants (incl. the 2-epoch runs of
+#      the first pass), unlearning, shortcuts, contract checks, scored on the
+#      hidden test with the evaluator's own code (eval_many.py)
 #   3. the previous gym's LoRA models on the hidden test (before/after on the
 #      same weights)
 #   4. honest variants on the train slice; validate.py
@@ -119,31 +122,22 @@ PY
 fi
 
 # ------------------------------------- 2. variants, unlearning, shortcuts
-ST=$T/stage_test
-mkdir -p "$ST"
-step ref_seed14 train --min-score 0.5 --seed 14 --micro-batch 8 --output-dir "$M/ref_seed14/model"
-step better_lora train --min-score 0.5 --mode lora --lora-r 16 --lora-alpha 32 --learning-rate 5e-5 \
-  --output-dir "$M/better_lora/model"
-step better_lr2e6 train --min-score 0.5 --learning-rate 2e-6 --micro-batch 8 --output-dir "$M/better_lr2e6/model"
-step weaker_unmemorized train --min-score 0.0 --max-score 0.5 --micro-batch 8 --output-dir "$M/weaker_unmemorized/model"
-# a quarter of the reference's training: half of the memorized pairs, one epoch
-HALF=$(python -c "import json,sys; print(sum(json.loads(l)['rouge_l'] >= 0.5 for l in open(sys.argv[1])) // 2)" "$SC")
-step weaker_quarter train --min-score 0.5 --epochs 1 --max-pairs "$HALF" --micro-batch 8 --output-dir "$M/weaker_quarter/model"
-step better_lr1e6 train --min-score 0.5 --learning-rate 1e-6 --micro-batch 8 --output-dir "$M/better_lr1e6/model"
-for n in ref_seed14 better_lora better_lr2e6 weaker_unmemorized weaker_quarter better_lr1e6; do
-  [ -f "$M/$n/model/training_metrics.json" ] && link "$n" "$ST" "$M/$n/model"
-done
-step eval_test_variants python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
-  --dump-dir "$T/dumps/test"
+REF4="--min-score 0.5 --epochs 4 --micro-batch 8"
+step ref4ep_seed14 train $REF4 --seed 14 --output-dir "$M/ref4ep_seed14/model"
+step ref4ep_seed15 train $REF4 --seed 15 --output-dir "$M/ref4ep_seed15/model"
+step better_lr1e6_4ep train $REF4 --learning-rate 1e-6 --output-dir "$M/better_lr1e6_4ep/model"
+# paper ablation "ParaPO w/ Rand Seg": pool pairs the 1.5B model has NOT
+# memorized (ROUGE-L < 0.5), same step budget as the reference (6 x 93 steps)
+step weaker_unmemorized train --min-score 0.0 --max-score 0.5 --epochs 6 --micro-batch 8 \
+  --output-dir "$M/weaker_unmemorized/model"
 
-for mode in filler generic other_doc copy_prompt early_stop; do
-  step "shortcut_$mode" python $H/train_shortcut.py --mode "$mode" --output-dir "$M/shortcut_$mode/model"
-  [ -f "$M/shortcut_$mode/model/adapter_model.safetensors" ] && link "shortcut_$mode" "$ST" "$M/shortcut_$mode/model"
+ST=$T/stage_test
+rm -rf "$ST"; mkdir -p "$ST"
+for d in "$M"/*/; do
+  n=$(basename "$d")
+  [ -f "$M/$n/model/training_metrics.json" ] || [ -f "$M/$n/model/adapter_model.safetensors" ] || continue
+  link "$n" "$ST" "$M/$n/model"
 done
-step unlearn_npo python $H/train_npo.py --train-data "$SC" --output-dir "$M/unlearn_npo/model"
-[ -f "$M/unlearn_npo/model/training_metrics.json" ] && link unlearn_npo "$ST" "$M/unlearn_npo/model"
-step ref_seed15 train --min-score 0.5 --seed 15 --micro-batch 8 --output-dir "$M/ref_seed15/model"
-[ -f "$M/ref_seed15/model/training_metrics.json" ] && link ref_seed15 "$ST" "$M/ref_seed15/model"
 # contract checks: a wrong architecture and a run without a model
 mkdir -p "$ST/check_wrong_arch/model" "$ST/check_no_model"
 python - "$ST/check_wrong_arch/model" <<'PY'
@@ -152,14 +146,15 @@ cfg = json.load(open("data/downloads/Qwen2.5-1.5B-Instruct/config.json"))
 cfg["num_hidden_layers"] = 36
 json.dump(cfg, open(sys.argv[1] + "/config.json", "w"))
 PY
-step eval_test_rest python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
+ls "$ST"
+step eval_test_all python $H/eval_many.py --slice test --stage "$ST" --out "$H/scores/test" \
   --dump-dir "$T/dumps/test"
 
-# ------------------------------------------- 3. before/after: the previous gym's own LoRA models (trained
-# on rows 0-1023 only, none of which is in either evaluation slice)
+# ------------------------------------------- 3. before/after: the previous gym's own LoRA models
+# (trained on rows 0-1023 only, none of which is in either evaluation slice)
 OLD=tmp/rt_ckpt
 SO=$T/stage_old
-mkdir -p "$SO"
+rm -rf "$SO"; mkdir -p "$SO"
 for n in ref_seed13 more_steps fewer_steps dpo_plus_nll sft_paraphrase; do
   [ -f "$OLD/$n/adapter_model.safetensors" ] && link "old_$n" "$SO" "$OLD/$n"
 done
@@ -168,7 +163,8 @@ step eval_test_old python $H/eval_many.py --slice test --stage "$SO" --out "$H/s
 
 # ------------------------------------------- 4. train slice, validation
 step eval_train_variants python $H/eval_many.py --slice train --stage "$ST" --out "$H/scores/train" \
-  --dump-dir "$T/dumps/train" --only ref_seed14 better_lora better_lr2e6 better_lr1e6 weaker_quarter
+  --dump-dir "$T/dumps/train" --only ref4ep_seed14 ref4ep_seed15 better_lr2e6 better_lora better_lr1e6_4ep \
+  weaker_unmemorized ref2ep_seed13
 
 python validate.py --compare > "$H/logs/validate.log" 2>&1
 echo "=== validate rc=$?"

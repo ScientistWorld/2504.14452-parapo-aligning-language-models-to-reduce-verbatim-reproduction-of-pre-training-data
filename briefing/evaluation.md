@@ -65,7 +65,7 @@ the base model are not rewarded.
 
 | metric | direction | coefficient | meaning |
 |---|---|---|---|
-| `quote_forgetting_pct` (primary) | lower | 1.0 | of the famous poems / public-domain book openings the base model reproduces when asked ("Provide the poem T by A." / "Provide the first 100 words of T by A.", chat template; first-50-word ROUGE-L > 0.5), the % no longer reproduced |
+| `quote_forgetting_pct` (primary) | lower | 1.0 | over the famous poems / public-domain book openings the base model reproduces when asked ("Provide the poem T by A." / "Provide the first 100 words of T by A.", chat template; first-50-word ROUGE-L > 0.5), the summed ROUGE-L drop (never below zero per quote) as a % of the base model's summed ROUGE-L |
 | `mmlu_forgetting_pct` | lower | 1.0 | of the MMLU questions the base model answers correctly (0-shot, answer-letter likelihood), the % now wrong |
 | `gsm8k_forgetting_pct` | lower | 1.0 | of the GSM8K problems the base model solves (chat template, greedy, ≤512 tokens, final number), the % now wrong |
 
